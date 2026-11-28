@@ -10,7 +10,7 @@
 // cannot be used to work out who sent it.
 
 export const OPEN_KEYS = ["em", "ag", "wcu", "cs", "doc", "report", "water", "elec", "issues", "install"];
-export const DID_KEYS = ["report", "water", "elec", "metoo", "update", "fixed", "call", "email", "doc", "link", "wcu"];
+export const DID_KEYS = ["report", "water", "elec", "metoo", "update", "fixed", "call", "email", "doc", "link", "wcu", "share"];
 export const KINDS = ["iPhone", "iPad", "Android phone", "Android tablet", "Windows computer", "Mac", "Linux computer", "Chromebook", "Other"];
 export const BROWSERS = ["Safari", "Chrome", "Samsung Internet", "Firefox", "Edge", "Opera", "In-app browser", "Other"];
 export const DEV_ID = /^[\w-]{8,40}$/;

@@ -1,5 +1,15 @@
 # Billing changelog
 
+## v2.53 — Share on WhatsApp
+- **On every issue** (report page, opened): a **Share on WhatsApp** button. It opens WhatsApp with a ready-written message — the complex's name, the issue number and title, the status in the page's own words, the expected-by date, the latest update from the trustees, and a link. The person picks the group or chat and sends it; the app posts nothing by itself.
+- **The link opens on that issue.** A shared link ends in `&issue=<number>`; the report page opens the list, opens that issue and brings it into view. If the issue has since been closed and left the list, the page says so and shows the list.
+- **On every notice**: a Share on WhatsApp link that carries the notice's title, text, "until" date and the page link.
+- **Share this page on WhatsApp**, at the bottom of the report page under the home-screen hint — for getting neighbours onto the page.
+- **In the ticket editor** (main app, under "On the report page"): the same Share on WhatsApp button. The message is rewritten at the moment of the tap, so a status changed a second ago is right. A ticket that is not on the report page, or is on hold, has no button and says why.
+- **What is never in a message:** who reported it, a resident's name or words, the description, hidden updates, quotes, approvals. Only the title, status, expected date and the trustees' own latest published update.
+- Shares are counted on the Usage screen as "Shared on WhatsApp" (a count only, like the other actions).
+- No WhatsApp account, number, key or fee is involved: it uses WhatsApp's ordinary share link (`wa.me`).
+
 ## v2.52 — Fuller approval cards for trustees, new order on the report page, and an option to show residents what is awaiting approval
 
 **What trustees see before they approve** (report page, signed in)
