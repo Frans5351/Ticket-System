@@ -12311,6 +12311,18 @@ function ptAgo(ts){
   var a = new Date(ts), b = new Date(), d = Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : ptDay(ts);
 }
+// Quotes and proposals the trustees are deciding on — only there when a trustee chose to show them for this issue.
+function ptMoney(v){ return (typeof v === 'number' && isFinite(v)) ? 'R ' + v.toLocaleString('en-ZA', { minimumFractionDigits:2, maximumFractionDigits:2 }) : ''; }
+function ptItemsCount(t){ var q = 0, p = 0; (t.items || []).forEach(function(x){ if(x.kind === 'Proposal') p++; else q++; }); var bits = []; if(q) bits.push(q + ' quote' + (q > 1 ? 's' : '')); if(p) bits.push(p + ' proposal' + (p > 1 ? 's' : '')); return bits.join(' and '); }
+function ptItemsLine(t){ if(!t.items || !t.items.length) return ''; return '<span class="pt-await" style="display:block;margin-top:8px;font:600 12.5px/1.45 var(--sans);color:#5b4bc4">🗳 The trustees are deciding on ' + ptItemsCount(t) + ' — tap to see</span>'; }
+function ptItemsHtml(t){
+  if(!t.items || !t.items.length) return '';
+  var need = t.need || 3;
+  return '<div class="pt-items" style="margin:0 0 12px;padding:12px 14px;border:1px solid rgba(91,75,196,.35);border-radius:12px;background:rgba(91,75,196,.06)"><div style="font:700 13.5px/1.4 var(--sans);color:var(--text2)">🗳 Waiting for the trustees to approve</div><div style="font:400 12.5px/1.45 var(--sans);color:var(--muted);margin:1px 0 6px">' + need + ' trustees must approve the same one before the work starts.</div>'
+    + t.items.map(function(x, i){ var amt = ptMoney(x.amount), n = Math.max(0, Math.min(need, Number(x.approvals) || 0));
+        return '<div class="pt-items-row" style="padding:8px 0' + (i ? ';border-top:1px solid var(--border2)' : '') + '"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="flex:none;padding:1px 8px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);font:600 11.5px var(--sans);color:var(--text2)">' + ptEsc(x.kind) + '</span><span style="flex:1 1 140px;min-width:0;font:600 14px/1.4 var(--sans);color:var(--text);overflow-wrap:anywhere">' + ptEsc(x.name) + '</span>' + (amt ? '<span style="flex:none;font:700 14px var(--sans);color:var(--text);font-variant-numeric:tabular-nums">' + ptEsc(amt) + '</span>' : '') + '</div>'
+          + '<div style="margin-top:3px;font:400 12.5px var(--sans);color:var(--muted)">' + n + ' of ' + need + ' approval' + (need === 1 ? '' : 's') + (n >= need ? ' — approved' : '') + '</div></div>'; }).join('') + '</div>';
+}
 function ptLatestHtml(t){
   var u = t.updates && t.updates.length ? t.updates[t.updates.length - 1] : null; if(!u || !u.text) return '';
   return '<span class="pt-latest" style="display:flex;gap:6px;margin-top:8px;font:400 12.5px/1.45 var(--sans);color:var(--text2)"><span aria-hidden="true" style="flex:none">' + (u.role === 'trustee' ? '🛡' : '💬') + '</span><span style="flex:1;min-width:0"><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">' + ptEsc(u.text) + '</span>'
@@ -12373,11 +12385,11 @@ function ptItemHtml(t){
     +   '<span style="flex:1;min-width:0"><span class="pt-item-meta">' + meta + '</span><span class="pt-item-title">' + ptEsc(t.title || '(no title)') + '</span>' + (chips ? '<span style="display:block;margin-top:8px">' + chips + '</span>' : '') + '</span>'
     +   ptLeadPhotoHtml(t)
     +   '<span class="pt-cv" aria-hidden="true" style="margin-top:1px">' + PT_CHEV + '</span>'
-    +   '<span style="flex:1 1 100%;min-width:0">' + ptStepsHtml(t) + ptExpectedHtml(t) + (open ? '' : ptLatestHtml(t)) + '</span></button>';      // steps, date and latest update run the full width, under the photo
+    +   '<span style="flex:1 1 100%;min-width:0">' + ptStepsHtml(t) + ptExpectedHtml(t) + (open ? '' : ptItemsLine(t) + ptLatestHtml(t)) + '</span></button>';      // steps, date and latest update run the full width, under the photo
   if(open){
     var inCss = 'width:100%;padding:11px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 16px var(--sans);outline:none;box-sizing:border-box';
     var nm = ''; try { nm = localStorage.getItem('pm_pt_name') || ''; } catch(e){}
-    h += '<div class="pt-item-body">'
+    h += '<div class="pt-item-body">' + ptItemsHtml(t)
       + ptPhotoStripHtml(t)
       + (t.desc ? '<div style="font:400 13.5px/1.55 var(--sans);color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface2);border-radius:10px;padding:10px 12px">' + ptEsc(t.desc) + '</div>' : '')
       + (done ? '<div style="margin-top:10px;font:600 13px/1.5 var(--sans);color:var(--green,#1e9e6a)">✓ The trustees have marked this as done. <span style="font-weight:400;color:var(--muted)">If something is still not right, say so below.</span></div>' : '')
@@ -12498,14 +12510,17 @@ function ptInject(){
       // (the form — steps 1–5 and the Send button — opens underneath it) · water / electricity readings ·
       // and the list of current issues, which is always visible.
       var rest = [], n = hero.nextSibling; while(n){ rest.push(n); n = n.nextSibling; }
-      hero.insertAdjacentHTML('afterend', '<div id="pt-notices" style="display:none;margin-bottom:12px"></div><div id="pt-c-em" style="margin-bottom:10px"></div><div id="pt-c-ag" style="margin-bottom:10px"></div><div id="pt-c-wcu" style="display:none;margin-bottom:10px"></div><div id="pt-c-cs" style="margin-bottom:10px"></div><div id="pt-c-doc" style="margin-bottom:10px"></div>'
+      // Order: notices › (trustees: awaiting approval) › Report an issue › Current issues logged › numbers, documents and readings › home-screen hint
+      hero.insertAdjacentHTML('afterend', '<div id="pt-notices" style="display:none;margin-bottom:12px"></div>'
         + ptRowHtml({ id:'pt-report-btn', kind:'report', icon:'📝', title:'Report an issue', sub:'A problem, request or question', controls:'pt-form', onclick:'ptFormToggle()', style:'margin-bottom:10px' })
         + '<div id="pt-form" style="display:none;margin-bottom:14px"></div>'
+        + '<div id="pt-card" style="margin-bottom:10px"></div>'
+        + '<div id="pt-c-em" style="margin-bottom:10px"></div><div id="pt-c-ag" style="margin-bottom:10px"></div><div id="pt-c-wcu" style="display:none;margin-bottom:10px"></div><div id="pt-c-cs" style="margin-bottom:10px"></div><div id="pt-c-doc" style="margin-bottom:10px"></div>'
         + '<div id="pt-meters">'
         +   ptRowHtml({ id:'pt-water-btn', kind:'water', icon:'💧', title:'Water meter reading', sub:'Send this month’s reading', controls:'pt-meter-panel', onclick:'ptMeterToggle(\'water\')', style:'margin-bottom:10px' })
         +   ptRowHtml({ id:'pt-elec-btn', kind:'elec', icon:'⚡', title:'Electricity meter reading', sub:'Send this month’s reading', controls:'pt-meter-panel', onclick:'ptMeterToggle(\'elec\')', style:'margin-bottom:10px' })
         + '</div><div id="pt-meter-panel" style="display:none;margin-bottom:14px"></div>'
-        + '<div id="pt-card" style="margin-bottom:10px"></div><div id="pt-install" style="display:none;margin-bottom:14px"></div>');
+        + '<div id="pt-install" style="display:none;margin-bottom:14px"></div>');
       var form = document.getElementById('pt-form'); rest.forEach(function(x){ form.appendChild(x); });
       // the two meter readings now have their own buttons, so they leave the category tiles
       Array.prototype.forEach.call(form.querySelectorAll('#pub-cat-tiles button[data-cat="Water Reading"], #pub-cat-tiles button[data-cat="Electricity Reading"]'), function(b){ b.remove(); });
@@ -12746,6 +12761,7 @@ function ptTktExtraHtml(t, pub, can){
   var inCss = 'padding:8px 10px;background:var(--surface);border:1px solid var(--border2);border-radius:7px;color:var(--text);font:400 14px var(--sans);outline:none;min-height:40px;box-sizing:border-box';
   var h = '<label for="pt-tkt-exp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font:600 13px var(--sans);color:var(--text2)"><span style="flex:1 1 150px">📅 Expected by <span style="font-weight:400;color:var(--muted)">(shown to residents)</span></span>'
     + '<input id="pt-tkt-exp" type="date" value="' + ptEsc(ptNDate(t.expectedBy)) + '"' + (can ? '' : ' disabled') + ' onchange="ptTktExpected(this.value)" style="' + inCss + ';flex:1 1 150px"></label>';
+  h += '<label for="pt-tkt-quotes" style="display:flex;align-items:flex-start;gap:10px;margin-top:12px;min-height:40px;cursor:' + (can ? 'pointer' : 'default') + '"><input id="pt-tkt-quotes" type="checkbox"' + (t.publicQuotes === true ? ' checked' : '') + (can ? '' : ' disabled') + ' onchange="ptTktQuotes(this.checked)" style="width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)"><span><span style="display:block;font:600 13px var(--sans);color:var(--text2)">🗳 Show the quotes and proposals awaiting approval</span><span style="display:block;font:400 11.5px/1.5 var(--sans);color:var(--muted)">While this ticket is awaiting approval, residents see each supplier and amount, each proposal, and how many trustees have approved — not the documents, and not who approved or declined.</span></span></label>';
   var imgs = ptTktImages(t), shown = t.publicPhotos || [], after = t.afterPhotos || [];
   h += '<div style="margin-top:12px;font:600 13px var(--sans);color:var(--text2)">📷 Photos on the report page</div>';
   if(!imgs.length) h += '<div style="font:400 11.5px/1.5 var(--sans);color:var(--muted)">No photos on this ticket yet. Add one under Documents, and choose here whether residents see it.</div>';
@@ -12758,6 +12774,12 @@ function ptTktExtraHtml(t, pub, can){
         }).join('') + '</div>';
   }
   return h;
+}
+async function ptTktQuotes(on){
+  var id = PT.tktId; if(!id || typeof TICKETS === 'undefined' || !TICKETS[id] || !ptCanManage()) return;
+  TICKETS[id].publicQuotes = !!on; TICKETS[id].updated = Date.now();
+  try { await saveTickets([id]); if(typeof blToast === 'function') blToast(on ? 'Residents will see the quotes and proposals while this is awaiting approval' : 'Quotes and proposals hidden from the report page', 'ok'); }
+  catch(e){ if(typeof blToast === 'function') blToast('Couldn’t save — try again.', 'err'); }
 }
 async function ptTktExpected(v){
   var id = PT.tktId; if(!id || typeof TICKETS === 'undefined' || !TICKETS[id] || !ptCanManage()) return;
@@ -13490,7 +13512,8 @@ function taPeopleDefault(t){ var all = taPeople(); if(!all.length) return []; va
   var main = all.filter(function(p){ return p.role === kind; }); if(!main.length) main = all.filter(function(p){ return p.role !== 'always'; });
   return main.concat(all.filter(function(p){ return p.role === 'always'; })).map(function(p){ return p.email; }); }
 function taNames(emails){ var n = taPeople().filter(function(p){ return emails.indexOf(p.email) >= 0; }).map(function(p){ return p.name; }); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : (n[0] || ''); }
-function taMineCount(){ var s = taSess(); if(!s || !TA.list) return 0; return TA.list.filter(function(t){ return !((typeof getTicketApprovals === 'function') ? getTicketApprovals(t) : []).some(function(a){ return a.trusteeId === s.id; }); }).length; }
+function taDeclines(t, itemId){ return (Array.isArray(t.declines) ? t.declines : []).filter(function(d){ return d && d.quoteId === itemId; }); }      // a trustee said no to this item, with a reason
+function taMineCount(){ var s = taSess(); if(!s || !TA.list) return 0; return TA.list.filter(function(t){ return !((typeof getTicketApprovals === 'function') ? getTicketApprovals(t) : []).some(function(a){ return a.trusteeId === s.id; }) && !(Array.isArray(t.declines) ? t.declines : []).some(function(d){ return d && d.trusteeId === s.id; }); }).length; }
 
 async function taLoad(){
   if(TA.loading) return; TA.loading = true; TA.err = ''; taRender();
@@ -13526,6 +13549,10 @@ function taStyle(){
     + '.ta-btn.pri{background:#5b4bc4;border-color:#5b4bc4;color:#fff}.ta-btn.go{background:var(--green,#1e9e6a);border-color:var(--green,#1e9e6a);color:#fff}.ta-btn.done{background:var(--surface);color:var(--green,#1e9e6a);border-color:var(--green-bd,rgba(74,222,158,.5))}.ta-btn:disabled{opacity:.6;cursor:default}'
     + '.ta-ask{flex:1 1 100%;font:400 13.5px/1.55 var(--sans);color:var(--text2)}.ta-msg{margin:0 0 12px;padding:10px 12px;border-radius:12px;font:600 13.5px/1.5 var(--sans);border:1px solid var(--green-bd,rgba(74,222,158,.5));background:var(--green-bg,rgba(74,222,158,.12));color:var(--text2)}.ta-msg.err{border-color:var(--red-bd,rgba(240,111,111,.45));background:var(--red-bg,rgba(240,111,111,.08))}'
     + '.ta-sec{margin:18px 2px 10px;font:700 15px/1.3 var(--sans);color:var(--text2)}.ta-card.ta-done{border-left-color:var(--green,#1e9e6a)}.ta-tell{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border2)}.ta-tell label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font:400 13.5px/1.4 var(--sans);color:var(--text2)}.ta-tell input{width:22px;height:22px;flex:none;margin:0;accent-color:#5b4bc4}'
+    + '.ta-btn.no{color:var(--red,#d9534f);border-color:var(--red-bd,rgba(240,111,111,.45))}.ta-btn.stop{background:var(--red,#d9534f);border-color:var(--red,#d9534f);color:#fff}.ta-btn.nodone{color:var(--red,#d9534f);border-color:var(--red-bd,rgba(240,111,111,.45));background:var(--surface)}.ta-nos{margin-top:8px}.ta-no-row{margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid var(--red-bd,rgba(240,111,111,.4));background:var(--red-bg,rgba(240,111,111,.07));font:400 13px/1.5 var(--sans);color:var(--text2);overflow-wrap:anywhere}.ta-no-row b{color:var(--red,#d9534f)}'
+    + '#ta-reason{width:100%;min-height:76px;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font:400 16px/1.45 var(--sans);resize:vertical;outline:none}.ta-err{margin-top:6px;font:600 13px var(--sans);color:var(--red,#d9534f)}'
+    + '.ta-photos{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:2px;-webkit-overflow-scrolling:touch}.ta-photo,.ta-qprev{flex:none;padding:0;border:1px solid var(--border2);border-radius:10px;overflow:hidden;background:var(--surface2);cursor:pointer}.ta-photo{width:92px;height:92px}.ta-photo img{width:100%;height:100%;object-fit:cover;display:block}.ta-qprev{display:flex;align-items:center;justify-content:center;margin-top:8px;max-width:100%;min-width:92px;min-height:92px}.ta-qprev img{display:block;max-width:100%;max-height:220px}'
+    + '.ta-details{margin-top:8px}.ta-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:600 13px var(--sans);color:var(--accent2)}.ta-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:2px 0 6px}.ta-fact span{display:block;font:600 11.5px var(--sans);color:var(--muted)}.ta-fact b{display:block;font:600 13.5px/1.4 var(--sans);color:var(--text2);overflow-wrap:anywhere}.ta-sub{margin:10px 0 6px;font:700 12.5px var(--sans);color:var(--muted)}.ta-note{padding:7px 0;border-top:1px solid var(--border);font:400 13px/1.5 var(--sans);color:var(--text2);overflow-wrap:anywhere}.ta-note span{color:var(--muted);font-weight:600}.ta-qmeta{margin-top:3px;font:400 12.5px/1.45 var(--sans);color:var(--muted);overflow-wrap:anywhere}.ta-qnote{margin-top:6px;font:400 13px/1.5 var(--sans);color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere}'
     + '.ta-empty{padding:16px 12px;text-align:center;font:400 14px/1.6 var(--sans);color:var(--muted)}'
     + '#ta-signin{margin:6px 4px 0;text-align:center}#ta-signin > button{min-height:40px;padding:6px 12px;border:none;background:none;color:var(--muted);font:500 13px var(--sans);text-decoration:underline;cursor:pointer}'
     + '.ta-login{max-width:420px;margin:8px auto 0;padding:14px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);text-align:left}.ta-login label{display:block;margin:8px 0 4px;font:600 12.5px var(--sans);color:var(--muted)}'
@@ -13535,9 +13562,9 @@ function taStyle(){
 // The boxes this needs on the landing: the Approvals row under the notices, and a quiet sign-in line at the bottom.
 function taMount(){
   if(taEl('ta-box')) return true;
-  var em = taEl('pt-c-em'), inst = taEl('pt-install'); if(!em || !inst) return false;
+  var em = taEl('pt-notices'), inst = taEl('pt-install'); if(!em || !inst) return false;      // right under the notices: the first thing a signed-in trustee sees
   taStyle();
-  em.insertAdjacentHTML('beforebegin', '<div id="ta-box" style="display:none;margin-bottom:10px"></div>');
+  em.insertAdjacentHTML('afterend', '<div id="ta-box" style="display:none;margin-bottom:10px"></div>');
   inst.insertAdjacentHTML('afterend', '<div id="ta-signin"></div>');
   return true;
 }
@@ -13576,29 +13603,38 @@ function taCard(t, s, isTrustee){
   var meta = [(t.ticketNumber != null ? '#' + t.ticketNumber : ''), t.category || '', t.unit ? 'Unit ' + t.unit : '', (typeof ptDay === 'function' && (t.added || t.dateOpen)) ? 'logged ' + ptDay(t.added || Date.parse(t.dateOpen)) : ''].filter(Boolean).join(' · ');
   var h = '<div class="ta-card" data-ticket="' + taEsc(t.id) + '"><div class="ta-head"><div class="ta-meta">' + taEsc(meta) + '</div><div class="ta-title">' + taEsc(t.title || 'Untitled') + '</div>'
     + (desc ? '<div class="ta-desc' + (long && !openDesc ? ' clamp' : '') + '">' + taEsc(desc) + '</div>' + (long ? '<button type="button" class="ta-more" onclick="taMore(\'' + taEsc(t.id) + '\')">' + (openDesc ? 'Show less' : 'Read it all') + '</button>' : '') : '') + '</div>';
+  h = h.replace(/<\/div>$/, '') + taPhotos(t) + taFacts(t) + '</div>';      // still inside the card's head
   if(!items.length) return h + '<div class="ta-empty" style="padding-top:0">No quote or proposal has been added to this ticket yet.</div></div>';
   h += items.map(function(it){
     var votes = taVotes(t, it.id), mine = votes.some(function(a){ return a.trusteeId === s.id; }), met = votes.length >= need, amt = taMoney(it.amount), busy = TA.busy === t.id + '|' + it.id;
     var names = votes.map(function(a){ return taEsc(a.trusteeName || 'Trustee'); }).join(', ');
+    var nos = taDeclines(t, it.id), iNo = nos.some(function(d){ return d.trusteeId === s.id; });
     var acts = '', ask = TA.ask && TA.ask.tid === t.id && TA.ask.itemId === it.id ? TA.ask : null;
     if(ask && isTrustee){
-      var q = ask.kind === 'undo' ? '<b>Take back your approval?</b> Your approval is removed and the count goes down by one.'
+      var q = ask.kind === 'decline' ? '<b>Decline this ' + taEsc(it.kind.toLowerCase()) + '?</b> Please say why. Your reason is recorded in your name and the other trustees and the managing agent can read it.' + (mine ? ' Your approval of it is taken back.' : '')
+            + '<label for="ta-reason" style="display:block;margin:10px 0 4px;font:600 12.5px var(--sans);color:var(--muted)">Reason</label><textarea id="ta-reason" rows="3" maxlength="400" placeholder="e.g. Too expensive compared with the other quote" oninput="taReason(this.value)"' + (busy ? ' disabled' : '') + '>' + taEsc(ask.reason || '') + '</textarea>' + (ask.err ? '<div class="ta-err" role="alert">' + taEsc(ask.err) + '</div>' : '')
+        : ask.kind === 'undecline' ? '<b>Take back your decline?</b> Your reason is removed from this ' + taEsc(it.kind.toLowerCase()) + '.'
+        : ask.kind === 'undo' ? '<b>Take back your approval?</b> Your approval is removed and the count goes down by one.'
         : ask.kind === 'start' ? '<b>Move this ticket to Work in progress?</b> It has the ' + need + ' approvals it needs. Whoever reported it is told the work is starting.'
         : votes.length + 1 >= need ? '<b>Approve this ' + taEsc(it.kind.toLowerCase()) + '?</b> Yours is approval ' + (votes.length + 1) + ' of ' + need + '. That is enough: the ticket moves to <b>Work in progress</b> and whoever reported it is told.'
         : '<b>Approve this ' + taEsc(it.kind.toLowerCase()) + '?</b> It is recorded in your name (' + taEsc(s.name) + '). ' + need + ' trustees must approve the same item before the work starts — this makes ' + (votes.length + 1) + '.';
       var moves = ask.kind === 'start' || (ask.kind === 'approve' && votes.length + 1 >= need), ppl = moves ? taPeople() : [];
       if(ppl.length) q += '<div class="ta-tell"><b>Email the managing agent that it is going ahead</b>' + ppl.map(function(p, i){ var on = (ask.people || []).indexOf(p.email) >= 0; return '<label for="ta-p-' + i + '"><input id="ta-p-' + i + '" type="checkbox" data-email="' + taEsc(p.email) + '"' + (on ? ' checked' : '') + (busy ? ' disabled' : '') + ' onchange="taPerson(this.getAttribute(\'data-email\'),this.checked)"><span><b>' + taEsc(p.name) + '</b> — ' + taEsc(PT_R.roles[p.role] || '') + '</span></label>'; }).join('') + '</div>';
-      acts = '<div class="ta-ask" role="alertdialog" aria-label="Please confirm">' + q + '</div><button type="button" class="ta-btn ' + (ask.kind === 'start' ? 'go' : 'pri') + ' ta-yes"' + (busy ? ' disabled' : '') + ' onclick="taConfirm()">' + (busy ? 'Saving…' : ask.kind === 'undo' ? 'Yes, take it back' : ask.kind === 'start' ? 'Yes, move it' : 'Yes, approve') + '</button><button type="button" class="ta-btn ta-no"' + (busy ? ' disabled' : '') + ' onclick="taCancel()">Cancel</button>';
+      acts = '<div class="ta-ask" role="alertdialog" aria-label="Please confirm">' + q + '</div><button type="button" class="ta-btn ' + (ask.kind === 'start' ? 'go' : ask.kind === 'decline' ? 'stop' : 'pri') + ' ta-yes"' + (busy ? ' disabled' : '') + ' onclick="taConfirm()">' + (busy ? 'Saving…' : ask.kind === 'decline' ? 'Decline it' : ask.kind === 'undo' || ask.kind === 'undecline' ? 'Yes, take it back' : ask.kind === 'start' ? 'Yes, move it' : 'Yes, approve') + '</button><button type="button" class="ta-btn ta-no"' + (busy ? ' disabled' : '') + ' onclick="taCancel()">Cancel</button>';
     } else {
     if(it.docId) acts += '<button type="button" class="ta-btn" onclick="taDoc(\'' + taEsc(it.docId) + '\')">📄 View the quote</button>';
     if(isTrustee){
       acts += mine ? '<button type="button" class="ta-btn done"' + (busy ? ' disabled' : '') + ' onclick="taApprove(\'' + taEsc(t.id) + '\',\'' + taEsc(it.id) + '\',true)">✓ You approved — take it back</button>'
                    : '<button type="button" class="ta-btn pri"' + (busy ? ' disabled' : '') + ' onclick="taApprove(\'' + taEsc(t.id) + '\',\'' + taEsc(it.id) + '\',false)">' + (busy ? 'Saving…' : 'Approve') + '</button>';
+      if(!mine) acts += iNo ? '<button type="button" class="ta-btn nodone"' + (busy ? ' disabled' : '') + ' onclick="taDecline(\'' + taEsc(t.id) + '\',\'' + taEsc(it.id) + '\',true)">✗ You declined — take it back</button>'
+                            : '<button type="button" class="ta-btn no"' + (busy ? ' disabled' : '') + ' onclick="taDecline(\'' + taEsc(t.id) + '\',\'' + taEsc(it.id) + '\',false)">Decline</button>';
       if(met) acts += '<button type="button" class="ta-btn go"' + (busy ? ' disabled' : '') + ' onclick="taStart(\'' + taEsc(t.id) + '\',\'' + taEsc(it.id) + '\')">▶ Move to Work in progress</button>';
     }
     }
-    return '<div class="ta-item' + (met ? ' met' : '') + '" data-item="' + taEsc(it.id) + '"><span class="ta-kind">' + taEsc(it.kind) + (it.number ? ' ' + taEsc(it.number) : '') + '</span><div class="ta-name">' + taEsc(it.name) + '</div>' + (amt ? '<div class="ta-amt">' + taEsc(amt) + '</div>' : '')
-      + '<div class="ta-votes"><b>' + votes.length + ' of ' + need + '</b> approvals' + (met ? ' — <b>enough to start the work</b>' : '') + (names ? '<br>' + names : '') + '</div><div class="ta-acts">' + acts + '</div></div>';
+    return '<div class="ta-item' + (met ? ' met' : '') + '" data-item="' + taEsc(it.id) + '"><span class="ta-kind">' + taEsc(it.kind) + (it.number ? ' ' + taEsc(it.number) : '') + '</span><div class="ta-name">' + taEsc(it.name) + '</div>' + (amt ? '<div class="ta-amt">' + taEsc(amt) + '</div>' : '') + taQuoteExtra(it)
+      + '<div class="ta-votes"><b>' + votes.length + ' of ' + need + '</b> approvals' + (met ? ' — <b>enough to start the work</b>' : '') + (names ? '<br>' + names : '') + '</div>'
+      + (nos.length ? '<div class="ta-nos">' + nos.map(function(d){ return '<div class="ta-no-row"><b>✗ Declined by ' + taEsc(d.trusteeName || 'Trustee') + '</b>' + (d.ts && typeof ptDay === 'function' ? ' · ' + taEsc(ptDay(d.ts)) : '') + '<br>' + taEsc(d.reason || '') + '</div>'; }).join('') + '</div>' : '')
+      + '<div class="ta-acts">' + acts + '</div></div>';
   }).join('');
   return h + '</div>';
 }
@@ -13610,6 +13646,64 @@ function taDoneCard(t){
     + '<div class="ta-votes">Approved by <b>' + votes.map(function(a){ return taEsc(a.trusteeName || 'Trustee'); }).join(', ') + '</b>' + (told ? '<br>Managing agent told: ' + taEsc(told) : '') + '</div>'
     + (it.docId ? '<div class="ta-acts"><button type="button" class="ta-btn" onclick="taDoc(\'' + taEsc(it.docId) + '\')">📄 View the quote</button></div>' : '') + '</div></div>';
 }
+function taInv(id){ return (typeof INVOICES !== 'undefined' && INVOICES[id]) || null; }
+function taIsImage(inv){ return !!inv && (/^image\//i.test(inv.type || '') || /\.(jpe?g|png|webp|gif|heic)$/i.test(inv.name || '')); }
+function taThumb(inv){ var s = inv && (inv.thumb || (taIsImage(inv) ? (inv.url || inv.data || inv.file_data) : '')) || ''; return /^(https:\/\/|data:image\/)/i.test(s) ? s : ''; }
+function taDay(v){ if(!v) return ''; try { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-ZA', { day:'numeric', month:'short', year:'numeric' }); } catch(e){ return ''; } }
+// Photos on the ticket (not the quotes themselves): tap one to open it full size.
+function taPhotos(t){
+  var ph = (t.linkedDocIds || []).map(function(id){ var inv = taInv(id); return inv && inv.docType !== 'Quote' && taThumb(inv) ? { id:id, src:taThumb(inv), name:inv.name || 'Photo' } : null; }).filter(Boolean).slice(0, 8);
+  if(!ph.length) return '';
+  return '<div class="ta-photos" role="group" aria-label="Photos on this ticket">' + ph.map(function(p){ return '<button type="button" class="ta-photo" aria-label="Photo: ' + taEsc(p.name) + ' — tap to enlarge" onclick="taView(\'' + taEsc(t.id) + '\',\'' + taEsc(p.id) + '\')"><img src="' + taEsc(p.src) + '" alt="" loading="lazy"></button>'; }).join('') + '</div>';
+}
+// Everything else a trustee may want before deciding: who reported it, how urgent, other documents, the latest notes.
+function taFacts(t){
+  var rows = [], f = function(k, v){ if(v) rows.push('<div class="ta-fact"><span>' + k + '</span><b>' + v + '</b></div>'); };
+  f('Reported by', taEsc(t.anonymous || !t.reporter || /^anonymous$/i.test(t.reporter) ? 'Anonymous' : t.reporter) + (t.unit ? ' · Unit ' + taEsc(t.unit) : ''));
+  f('Logged', taEsc(taDay(t.added || t.dateOpen)));
+  f('Priority', taEsc(({ urgent:'Urgent', high:'High', medium:'Normal', low:'Low' })[t.priority] || ''));
+  f('Expected by', taEsc(taDay(t.expectedBy)));
+  var docs = (t.linkedDocIds || []).map(function(id){ var inv = taInv(id); return inv && inv.docType !== 'Quote' && !taThumb(inv) ? { id:id, name:inv.name || 'Document', type:inv.docType || '' } : null; }).filter(Boolean).slice(0, 8);
+  var notes = (t.log || []).filter(function(e){ return e && e.type === 'note' && String(e.text || '').trim(); }).slice(-4).reverse();
+  var h = (rows.length ? '<div class="ta-facts">' + rows.join('') + '</div>' : '')
+    + (docs.length ? '<div class="ta-sub">Other documents</div>' + docs.map(function(d){ return '<button type="button" class="ta-link" style="margin:0 6px 6px 0" onclick="taDoc(\'' + taEsc(d.id) + '\')">📎 ' + taEsc(d.name) + '</button>'; }).join('') : '')
+    + (notes.length ? '<div class="ta-sub">Latest notes</div>' + notes.map(function(e){ return '<div class="ta-note"><span>' + taEsc(taDay(e.ts)) + '</span> ' + taEsc(String(e.text).slice(0, 400)) + '</div>'; }).join('') : '');
+  if(!h) return '';
+  return '<details class="ta-details"' + (TA.more['d' + t.id] === false ? '' : ' open') + ' ontoggle="TA.more[\'d' + taEsc(t.id) + '\']=this.open"><summary>More about this ticket</summary>' + h + '</details>';
+}
+// What the quote document itself says: its date, notes, and a preview when it is a picture.
+function taQuoteExtra(it){
+  var inv = it.docId ? taInv(it.docId) : null; if(!inv) return '';
+  var bits = [inv.invDate ? 'Dated ' + taEsc(taDay(inv.invDate)) : '', inv.name ? 'File: ' + taEsc(inv.name) : ''].filter(Boolean).join(' · ');
+  var th = taIsImage(inv) ? taThumb(inv) : '';
+  return (bits ? '<div class="ta-qmeta">' + bits + '</div>' : '') + (inv.notes ? '<div class="ta-qnote">' + taEsc(String(inv.notes).slice(0, 600)) + '</div>' : '')
+    + (th ? '<button type="button" class="ta-qprev" aria-label="The quote — tap to enlarge" onclick="taView(\'\',\'' + taEsc(it.docId) + '\')"><img src="' + taEsc(th) + '" alt="" loading="lazy"></button>' : '');
+}
+// Photos open in place, full screen, with previous / next — nothing leaves the page.
+function taFull(inv){ var s = inv && (inv.url || inv.data || inv.file_data || inv.thumb) || ''; return /^(https:\/\/|data:image\/)/i.test(s) ? s : taThumb(inv); }
+function taView(ticketId, docId){
+  var t = ticketId ? (TA.list || []).concat(TA.done || []).filter(function(x){ return x.id === ticketId; })[0] : null;
+  var ids = t ? (t.linkedDocIds || []).filter(function(id){ var inv = taInv(id); return inv && inv.docType !== 'Quote' && taThumb(inv); }).slice(0, 8) : [docId];
+  var i = Math.max(0, ids.indexOf(docId));
+  TA.view = { ids:ids, i:i, title:t ? (t.title || '') : ((taInv(docId) || {}).invCompany || 'Quote'), back:document.activeElement };
+  var box = document.getElementById('ta-lightbox');
+  if(!box){ box = document.createElement('div'); box.id = 'ta-lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Photo'); document.body.appendChild(box); }
+  box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(8,12,18,.94);display:flex;flex-direction:column;font-family:var(--sans)';
+  box.onclick = function(e){ if(e.target === box || e.target.id === 'ta-lb-stage') taViewClose(); };
+  box.onkeydown = function(e){ if(e.key === 'Escape') taViewClose(); else if(e.key === 'ArrowLeft') taViewStep(-1); else if(e.key === 'ArrowRight') taViewStep(1); };
+  taViewPaint();
+}
+function taViewPaint(){
+  var box = document.getElementById('ta-lightbox'), v = TA.view; if(!box || !v) return;
+  var inv = taInv(v.ids[v.i]), src = taFull(inv); if(!src){ taViewClose(); return; }
+  var many = v.ids.length > 1, bt = 'flex:none;min-width:48px;height:48px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:700 16px var(--sans);cursor:pointer';
+  box.innerHTML = '<div style="flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff"><span style="flex:1;min-width:0;font:600 13.5px/1.35 var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + taEsc(v.title) + '</span><button type="button" id="ta-lb-close" aria-label="Close photo" onclick="taViewClose()" style="' + bt + '">✕</button></div>'
+    + '<div id="ta-lb-stage" style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 8px"><img id="ta-lb-img" src="' + taEsc(src) + '" alt="' + taEsc((inv && inv.name) || 'Photo') + '" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px"></div>'
+    + '<div style="flex:none;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 12px 16px;color:#fff;min-height:48px">' + (many ? '<button type="button" aria-label="Previous photo" onclick="taViewStep(-1)" style="' + bt + '">‹</button><span style="font:600 13px var(--sans)">' + (v.i + 1) + ' of ' + v.ids.length + '</span><button type="button" aria-label="Next photo" onclick="taViewStep(1)" style="' + bt + '">›</button>' : '') + '</div>';
+  var c = document.getElementById('ta-lb-close'); if(c) try { c.focus(); } catch(e){}
+}
+function taViewStep(d){ var v = TA.view; if(!v || v.ids.length < 2) return; v.i = (v.i + d + v.ids.length) % v.ids.length; taViewPaint(); }
+function taViewClose(){ var box = document.getElementById('ta-lightbox'), back = TA.view && TA.view.back; if(box) box.remove(); TA.view = null; if(back && back.focus) try { back.focus(); } catch(e){} }
 function taMore(id){ TA.more[id] = !TA.more[id]; taRender(); }
 function taToggle(){ TA.open = !TA.open; taRender(); if(TA.open && !TA.list) taLoad(); }
 function taLoginToggle(){ TA.login = !TA.login; TA.loginErr = ''; taRender(); if(TA.login){ var u = taEl('ta-user'); if(u) u.focus(); } }
@@ -13677,7 +13771,37 @@ function taApprove(tid, itemId, undo){ var s = taSess(); if(!s || s.role !== 'tr
 function taPerson(email, on){ var a = TA.ask; if(!a || TA.busy) return; var l = (a.people || []).slice(), at = l.indexOf(email); if(on && at < 0) l.push(email); if(!on && at >= 0) l.splice(at, 1); a.people = l; }
 function taStart(tid, itemId){ var s = taSess(); if(!s || s.role !== 'trustee' || TA.busy || !TICKETS[tid]) return; TA.ask = { tid:tid, itemId:itemId, kind:'start', people:taPeopleDefault(TICKETS[tid]) }; TA.msg = null; taRender(); }
 function taCancel(){ if(TA.busy) return; TA.ask = null; taRender(); }
-function taConfirm(){ var a = TA.ask; if(!a || TA.busy) return; if(a.kind === 'start') taDoStart(a.tid, a.itemId); else taDoApprove(a.tid, a.itemId, a.kind === 'undo'); }
+function taDecline(tid, itemId, undo){ var s = taSess(); if(!s || s.role !== 'trustee' || TA.busy || !TICKETS[tid]) return; TA.ask = { tid:tid, itemId:itemId, kind:undo ? 'undecline' : 'decline', reason:'', err:'' }; TA.msg = null; taRender(); if(!undo){ var r = taEl('ta-reason'); if(r) r.focus(); } }
+function taReason(v){ if(TA.ask) TA.ask.reason = String(v || ''); }
+async function taDoDecline(tid, itemId, undo, reason){
+  var s = taSess(); if(!s || s.role !== 'trustee' || TA.busy) return;
+  TA.busy = tid + '|' + itemId; taRender();
+  try {
+    var t = await taFresh(tid); if(!t) throw new Error('gone');
+    if(!taIsWaiting(t)){ TICKETS[tid] = t; TA.busy = ''; TA.ask = null; taToast('This ticket is no longer awaiting approval.', 'err'); return taLoad(); }
+    var it = taItems(t).filter(function(x){ return x.id === itemId; })[0];
+    if(!it){ TA.busy = ''; TA.ask = null; taToast('That quote is no longer on the ticket.', 'err'); return taLoad(); }
+    var mineNo = function(d){ return d && d.quoteId === itemId && d.trusteeId === s.id; }, had = (Array.isArray(t.declines) ? t.declines : []).some(mineNo);
+    t.declines = (Array.isArray(t.declines) ? t.declines : []).filter(function(d){ return d && !mineNo(d); }); t.log = t.log || [];
+    if(undo){ if(had) t.log.push({ type:'status', text:'↩ Decline withdrawn by ' + s.name + ' (via the report page): ' + it.name, ts:Date.now() }); }
+    else {
+      t.declines.push({ quoteId:itemId, trusteeId:s.id, trusteeName:s.name, reason:reason, ts:Date.now(), viaReportPage:true });
+      var approvals = (typeof getTicketApprovals === 'function' ? getTicketApprovals(t) : []).slice(), n0 = approvals.length;
+      approvals = approvals.filter(function(a){ return !(a && a.quoteId === itemId && a.trusteeId === s.id); });      // saying no takes back this trustee's yes
+      if(approvals.length !== n0){ t.approvals = approvals; t.approvedQuoteId = null; t.approvedBy = null; t.approvedByName = null; t.approvedAt = null; }
+      t.log.push({ type:'status', text:'✗ ' + it.kind + ' declined by ' + s.name + ' (via the report page): ' + it.name + (taMoney(it.amount) ? ' (' + taMoney(it.amount) + ')' : '') + ' — reason: ' + reason, ts:Date.now() });
+    }
+    t.updated = Date.now(); await taSave(t);
+    taToast(undo ? 'Your decline was taken back' : 'Declined — your reason is recorded', 'ok');
+  } catch(e){ taToast('That could not be saved — check your connection and try again.', 'err'); }
+  TA.busy = ''; TA.ask = null; await taLoad();
+}
+function taConfirm(){
+  var a = TA.ask; if(!a || TA.busy) return;
+  if(a.kind === 'decline'){ var r = String(a.reason || '').replace(/\s+/g, ' ').trim().slice(0, 400); if(r.length < 3){ a.err = 'Please give a reason — a few words is enough.'; taRender(); var el = taEl('ta-reason'); if(el) el.focus(); return; } return taDoDecline(a.tid, a.itemId, false, r); }
+  if(a.kind === 'undecline') return taDoDecline(a.tid, a.itemId, true, '');
+  if(a.kind === 'start') taDoStart(a.tid, a.itemId); else taDoApprove(a.tid, a.itemId, a.kind === 'undo');
+}
 async function taDoApprove(tid, itemId, undo){
   var s = taSess(); if(!s || s.role !== 'trustee' || TA.busy) return;
   var need = taNeed();
@@ -13694,6 +13818,7 @@ async function taDoApprove(tid, itemId, undo){
     if(undo){ if(at >= 0){ approvals.splice(at, 1); t.log.push({ type:'status', text:'↩ Approval withdrawn by ' + s.name + ' (via the report page): ' + it.name, ts:Date.now() }); } }
     else if(at < 0){ approvals.push({ quoteId:itemId, trusteeId:s.id, trusteeName:s.name, ts:Date.now(), recordedBy:null, viaReportPage:true }); t.log.push({ type:'status', text:'✓ ' + it.kind + ' approved by ' + s.name + ' (via the report page): ' + label, ts:Date.now() }); }
     t.approvals = approvals; t.approvedQuoteId = null; t.approvedBy = null; t.approvedByName = null; t.approvedAt = null; t.updated = Date.now();
+    if(!undo && Array.isArray(t.declines)) t.declines = t.declines.filter(function(d){ return d && !(d.quoteId === itemId && d.trusteeId === s.id); });
     if(!undo && approvals.filter(function(a){ return a.quoteId === itemId; }).length >= need){ taToWip(t, label, 'the last approval was ' + s.name + '’s'); moved = true; }
     var people = (TA.ask && TA.ask.people) || [], told = '';
     await taSave(t);
@@ -24245,6 +24370,8 @@ function _buildTicketFromForm(id, prev){
     expectedBy: prev.expectedBy || '',
     heldFrom: prev.heldFrom || '',
     agentTold: prev.agentTold || null,
+    declines: prev.declines || [],
+    publicQuotes: prev.publicQuotes === true,
     publicPhotos: prev.publicPhotos || [],
     afterPhotos: prev.afterPhotos || [],
     reporterUserId: prev.reporterUserId,
@@ -24323,6 +24450,7 @@ function autoSaveTicket(){
     if(status === 'on_hold') TICKETS[id].heldFrom = prev.status === 'on_hold' ? (prev.heldFrom || 'open') : (prev.status || 'open'); else TICKETS[id].heldFrom = '';
     if(hadAnyApproval && revokeStatuses.indexOf(status) !== -1 && status !== prev.status && !(prev.status === 'on_hold' && status === (prev.heldFrom || 'open'))){
       TICKETS[id].approvals = [];
+      TICKETS[id].declines = [];
       TICKETS[id].approvedQuoteId = null;
       TICKETS[id].approvedBy = null;
       TICKETS[id].approvedByName = null;

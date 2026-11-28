@@ -1,5 +1,30 @@
 # Billing changelog
 
+## v2.52 — Fuller approval cards for trustees, new order on the report page, and an option to show residents what is awaiting approval
+
+**What trustees see before they approve** (report page, signed in)
+- Each ticket in **Awaiting approval** now shows the ticket's **photos**. Tap one and it opens full screen in place, with previous / next; ✕, a tap outside or Escape closes it.
+- **More about this ticket** (open from the start, can be folded away): who reported it and their unit (or "Anonymous"), when it was logged, the priority, the expected-by date, the **other documents** on the ticket (each opens with a tap) and the **latest four notes** from the activity log, newest first.
+- Each **quote** now also shows its date, its file name and any notes saved with it. A quote that is a picture (a photographed or WhatsApp quote) shows a preview that enlarges in place.
+- This is only for people who are signed in (trustees, the admin, the managing agent). Nothing here is sent to residents.
+
+**New order on the report page**
+- Notices, then **Awaiting approval** (only when a trustee, the admin or the managing agent is signed in), then **Report an issue**, then **Current issues logged**, then everything else: emergency numbers, managing agent contacts, invoices and billing, city services, documents, meter readings.
+
+**Optionally show residents the quotes and proposals awaiting approval**
+- New tick-box on each ticket, under **On the report page**: **Show the quotes and proposals awaiting approval**. It is **off by default**; a trustee, admin or the managing agent switches it on per ticket.
+- When it is on and the ticket is at **Awaiting approval**, the issue on "Current issues logged" shows a line — "The trustees are deciding on 2 quotes and 1 proposal — tap to see" — and, opened, a box listing each one: quote or proposal, the supplier (or the proposal's wording), the amount, and how many trustees have approved ("2 of 3 approvals").
+- Residents do **not** see the quote documents, who approved, who declined, or any decline reason. The server only sends those few fields, and only for tickets where the box is ticked.
+- It applies only while the ticket is awaiting approval: before and after that step nothing about quotes is shown.
+
+## v2.51 — Trustees can decline a quote or proposal, with a reason
+- On the report page's **Awaiting approval** list, every quote and proposal now has a **Decline** button beside Approve. Declining asks for a **reason** (required), and records it in the trustee's own name.
+- The reason shows on that item for everyone who is signed in — the other trustees, an admin and the managing agent — as "Declined by … · date" with the reason underneath. It is also written to the ticket's activity log, so it is in the tracker.
+- A trustee can **take a decline back**, or change their mind: approving an item removes their own decline of it, and declining an item removes their own approval of it.
+- A decline does not block anything by itself: the rule is still that three trustees must approve the same item. Declines stay on the ticket's record after it moves on.
+- The "waiting for your approval" count on the row leaves out tickets the trustee has already answered either way.
+- In the main app, declines are kept when a ticket is edited, and are cleared together with the approvals if a ticket is moved back to an earlier step. The main app's approval panel does not show them yet (they are in the activity log).
+
 ## v2.50 — Clearer "Add to your home screen" steps; the Park Manor site keeps its own name
 **Add to your home screen (report page)**
 - The steps are rewritten for people who are not technical, one tap per step, each with a small picture of the button to look for.

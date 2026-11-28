@@ -81,7 +81,20 @@ function publicPhotoIds(d) {
   return [...new Set((Array.isArray(d.publicPhotos) ? d.publicPhotos : []).map(String))].filter((x) => PHOTO_ID.test(x) && linked.includes(x)).slice(0, MAX_PHOTOS);
 }
 const validDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !isNaN(Date.parse(v + "T00:00:00Z")) ? String(v) : "");
-function shape(id, prefix, d, pub, staffView) {
+// What residents may see of the quotes and proposals on a ticket that is awaiting trustee approval — only when a
+// trustee has switched it on for that ticket (publicQuotes). Supplier, amount and how many trustees have approved;
+// never the document, never who approved or declined, never a decline reason.
+function publicItems(d, invBy) {
+  const votes = (id) => (Array.isArray(d.approvals) ? d.approvals : []).filter((a) => a && a.quoteId === id).length;
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : (typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null));
+  const out = [];
+  (Array.isArray(d.linkedDocIds) ? d.linkedDocIds : []).map(String).forEach((id) => { const v = invBy[id]; if (v && v.docType === "Quote") out.push({ kind: "Quote", name: clean(v.company || v.name || "Quote", 120), amount: num(v.amount), approvals: votes(id) }); });
+  if (d.quotes && typeof d.quotes === "object") Object.keys(d.quotes).forEach((k) => { const q = d.quotes[k]; if (q && q.status === "submitted") out.push({ kind: "Quote", name: clean(q.byName || "Supplier", 120), amount: num(q.amount), approvals: votes("supquote_" + k) }); });
+  (Array.isArray(d.criteria) ? d.criteria : []).forEach((c) => { if (c && c.id && String(c.text || "").trim()) out.push({ kind: "Proposal", name: clean(c.text, 300), amount: null, approvals: votes(c.id) }); });
+  return out.slice(0, 12);
+}
+const showsItems = (d) => d && d.publicQuotes === true && normStatus(d.status) === "awaiting_trustee_approval";
+function shape(id, prefix, d, pub, staffView, invBy) {
   const status = normStatus(d.status), p = pub || {}, finished = status === "closed" || status === "done";
   const metoo = (Array.isArray(p.metoo) ? p.metoo : []).filter((m) => m && m.d);
   const out = {
@@ -103,6 +116,7 @@ function shape(id, prefix, d, pub, staffView) {
     expected: finished ? "" : validDay(d.expectedBy),
     photos: (() => { const after = (Array.isArray(d.afterPhotos) ? d.afterPhotos : []).map(String); return publicPhotoIds(d).map((x) => ({ id: x, after: after.includes(x) })); })(),
   };
+  if (showsItems(d)) { const items = publicItems(d, invBy || {}); if (items.length) { out.items = items; out.need = 3; } }
   if (staffView) out.metooUnits = [...new Set(metoo.map((m) => cleanUnit(m.unit)).filter(Boolean))];
   return out;
 }
@@ -138,7 +152,17 @@ async function list(cfg, prefix, staffView) {
   const pubBy = {};
   (pubs || []).forEach((r) => { let v = r.value; if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) { v = null; } } if (v) pubBy[String(r.key).slice(5)] = v; });
   const now = Date.now();
-  const out = (tickets || []).filter((r) => r && r.data && inScheme(String(r.id), prefix) && onList(r.data, now)).map((r) => shape(String(r.id), prefix, r.data, pubBy[r.id], staffView));
+  const rows = (tickets || []).filter((r) => r && r.data && inScheme(String(r.id), prefix) && onList(r.data, now));
+  // Quote documents are only looked up for tickets whose trustees chose to show them, and only the few fields shown.
+  const invBy = {}, want = [];
+  rows.forEach((r) => { if (showsItems(r.data)) (Array.isArray(r.data.linkedDocIds) ? r.data.linkedDocIds : []).map(String).forEach((x) => { if (/^[\w.-]{3,80}$/.test(x) && want.length < 60) want.push(x); }); });
+  if (want.length) {
+    try {
+      const inv = await supa(cfg, "/rest/v1/invoices?id=in.(" + want.map((x) => '"' + prefix + x + '"').map(encodeURIComponent).join(",") + ")&select=id,docType:data->>docType,company:data->>invCompany,name:data->>name,amount:data->amount");
+      (inv || []).forEach((v) => { if (v && v.id) invBy[String(v.id).slice(prefix.length)] = v; });
+    } catch (e) { /* the list still shows; the quotes are simply left out */ }
+  }
+  const out = rows.map((r) => shape(String(r.id), prefix, r.data, pubBy[r.id], staffView, invBy));
   const fin = (t) => (t.status === "closed" || t.status === "done" ? 1 : 0);
   out.sort((a, b) => fin(a) - fin(b) || (b.urgent - a.urgent) || b.logged - a.logged);
   return jsonResponse(200, { ok: true, keepClosedDays: KEEP_CLOSED_DAYS, tickets: out });
