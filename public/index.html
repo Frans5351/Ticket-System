@@ -7103,6 +7103,16 @@ select.tk-in{cursor:pointer}
 }
 @media (max-width:640px){ #panel-tickets #ta-box{margin:8px 14px 6px} }
 
+/* ── Settings: quick links to the report-page settings (v2.56) ── */
+.set-q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.set-q{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 12px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text2);text-align:left;cursor:pointer;font-family:var(--sans);box-sizing:border-box}
+.set-q:hover{border-color:var(--accent)}
+.set-q:focus-visible{outline:3px solid rgba(31,168,152,.5);outline-offset:2px}
+.set-q-i{flex:none;font-size:20px;line-height:1}
+.set-q-t{min-width:0}
+.set-q-t b{display:block;font:700 13.5px/1.3 var(--sans);color:var(--text)}
+.set-q-t span{display:block;margin-top:1px;font:400 12px/1.4 var(--sans);color:var(--muted);overflow-wrap:anywhere}
+
 /* ═══ Usage screen (us.js) ═══ */
 #us-modal{z-index:705}
 #us-body{font-family:var(--sans)}
@@ -13170,7 +13180,7 @@ async function ptCEdit(kind){
 // Settings page summaries (names kept from the first version: the page calls ptEmSettings / ptEmEdit).
 function ptEmEdit(){ return ptCEdit('em'); }
 function ptEmSettings(){
-  var nEl = document.getElementById('pt-c-sum-not'); if(nEl) ptNLoad().then(function(list){ var live = ptNLive(); nEl.textContent = (live.length ? live.map(function(e){ return e.title; }).join(' · ') : 'None showing') + (list.length > live.length ? ' (' + (list.length - live.length) + ' expired)' : ''); });
+  var nEl = document.getElementById('pt-c-sum-not'); if(nEl) ptNLoad().then(function(list){ var live = ptNLive(); nEl.textContent = (live.length ? live.map(function(e){ return e.title; }).join(' · ') : 'None showing') + (list.length > live.length ? ' (' + (list.length - live.length) + ' expired)' : ''); var q = document.getElementById('set-q-not'); if(q) q.textContent = (live.length ? live.length + ' showing now' : 'None showing') + ' — add, change or remove (up to ' + PT_N.max + ')'; });
   var wEl = document.getElementById('pt-c-sum-wcu'); if(wEl) ptWLoad().then(function(w){ wEl.textContent = w.url ? w.title + ' → ' + w.url + (w.embed ? ' (shown inside the page when the portal allows it)' : ' (opens in a new tab only)') : 'Hidden — no link set'; });
   var rEl = document.getElementById('pt-c-sum-rt'); if(rEl) ptRLoad().then(function(r){ rEl.textContent = ptRSummary(r); });
   var dEl = document.getElementById('pt-c-sum-doc'); if(dEl) ptDLoad().then(function(list){ dEl.textContent = list.length ? list.map(function(e){ return e.title; }).join(' · ') : 'None'; });
@@ -17324,13 +17334,18 @@ function deleteDuplicates(){
     <!-- Header -->
     <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0">
       <div>
-        <div style="font-size:14px;font-weight:600;color:var(--text2)">⚙ Settings Transfer</div>
-        <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px">Move data between devices or local ↔ Netlify</div>
+        <div style="font-size:14px;font-weight:600;color:var(--text2)">⚙ Settings</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px">The report page, contacts, and moving data</div>
       </div>
       <button onclick="closeSettingsModal()" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:2px 8px">✕</button>
     </div>
     <!-- Body -->
     <div style="padding:20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;min-height:0">
+      <div id="set-report-top" style="background:var(--surface2);border:1.5px solid var(--accent-bd,rgba(31,168,152,.5));border-radius:12px;padding:12px 14px">
+        <div style="font:700 15px/1.3 var(--sans);color:var(--text)">The report page</div>
+        <div style="font:400 12.5px/1.5 var(--sans);color:var(--muted);margin:2px 0 10px">What residents see when they open the report link. Tap one to change it.</div>
+        <div class="set-q-grid"><button type="button" class="set-q" onclick="ptNEdit()"><span class="set-q-i" aria-hidden="true">📢</span><span class="set-q-t"><b>Notices</b><span id="set-q-not">The messages at the very top — add, change or remove</span></span></button><button type="button" class="set-q" onclick="ptCEdit('em')"><span class="set-q-i" aria-hidden="true">🚨</span><span class="set-q-t"><b>Emergency numbers</b><span>Police, ambulance, fire and the rest</span></span></button><button type="button" class="set-q" onclick="ptCEdit('ag')"><span class="set-q-i" aria-hidden="true">📞</span><span class="set-q-t"><b>Managing agent contact numbers</b><span>The numbers residents can call</span></span></button><button type="button" class="set-q" onclick="ptREdit()"><span class="set-q-i" aria-hidden="true">📧</span><span class="set-q-t"><b>Who gets a report</b><span>The managing agent’s people, their titles, and escalation</span></span></button><button type="button" class="set-q" onclick="ptCEdit('cs')"><span class="set-q-i" aria-hidden="true">🏙️</span><span class="set-q-t"><b>City services</b><span>Water, electricity, refuse and other City numbers</span></span></button><button type="button" class="set-q" onclick="ptDEdit()"><span class="set-q-i" aria-hidden="true">📄</span><span class="set-q-t"><b>Documents</b><span>Rules and other documents residents can open</span></span></button><button type="button" class="set-q" onclick="ptWEdit()"><span class="set-q-i" aria-hidden="true">🧾</span><span class="set-q-t"><b>Invoices and billing link</b><span>The link to the managing agent’s billing portal</span></span></button></div>
+      </div>
       <!-- What's included -->
       <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">
         <div style="font-size:11px;color:#7a9cc0;font-family:var(--mono);font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">Included in export</div>

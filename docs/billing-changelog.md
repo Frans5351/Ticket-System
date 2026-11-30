@@ -1,5 +1,10 @@
 # Billing changelog
 
+## v2.56 — Settings: the report-page settings are at the top
+- The notices on the report page were already editable (up to 10, each with an optional last day), but the setting sat far down a long Settings page under small type. Settings now opens with a card, **The report page**, with one button for each thing residents see: **Notices**, Emergency numbers, Managing agent contact numbers, Who gets a report, City services, Documents, and the Invoices and billing link. Each opens its editor directly.
+- The Notices button says how many are showing now.
+- The screen is now titled **Settings** (it was "Settings Transfer"). Everything that was on it is still there, below the new card.
+
 ## v2.55 — Who does what at the managing agent, and escalation for trustees
 
 **The people on the report form now say who they are**
