@@ -1,5 +1,14 @@
 # Billing changelog
 
+## v2.57 — Finances (beta) on the report page, for trustees
+- A trustee (or admin) who is signed in on the report page gets a new row under "Current issues logged": **Finances BETA**. Nobody else sees it — not residents, not the managing agent's login.
+- Opened, it shows three totals (owing in total, how many accounts are owing, held in credit) and then **every unit**, 1 to 12, with the owner, the latest invoice and the balance in plain words: up to date, owing, owing with how much is over 30 days, or in credit. Garages and stores follow the units.
+- Each unit has two buttons, **Invoice** and **Statement**. They open in place and close on a second tap; opening one replaces the other.
+  - **Invoice**: the newest invoice with its number, date and due date, every line item with its amount (and, for water and electricity, the meter readings, usage and period), and the total. A drop-down steps back through earlier invoices and credit notes. Drafts are not shown.
+  - **Statement**: how old the debt is (current, 30, 60, 90, 120+ days), then the latest 8 entries newest first — invoices, payments, credit notes, journals — each with its amount and the balance after it, with "Show all" for the rest, and the balance at the foot.
+- It is **read-only** and the figures are the billing register's: what was imported from the Davies invoices and statements under Billing in the main app, plus anything issued there. It says when the register was last updated; ↻ Refresh fetches it again.
+- The register is only fetched when a signed-in trustee opens the row, nothing is stored on the phone, and signing out drops it from the page. As elsewhere in this app, that is a rule of the screen and not a security boundary: the register sits in the same database the main app reads.
+
 ## v2.56 — Settings: the report-page settings are at the top
 - The notices on the report page were already editable (up to 10, each with an optional last day), but the setting sat far down a long Settings page under small type. Settings now opens with a card, **The report page**, with one button for each thing residents see: **Notices**, Emergency numbers, Managing agent contact numbers, Who gets a report, City services, Documents, and the Invoices and billing link. Each opens its editor directly.
 - The Notices button says how many are showing now.

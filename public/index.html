@@ -14718,6 +14718,156 @@ function rpInstall(){
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rpInstall); else rpInstall();
 
+// ═══ Finances (beta) on the report page — trustees only ══════════════════════════════════════════
+// A row a signed-in trustee (or admin) gets on the report page: the units, each with its balance and
+// two buttons — Invoice and Statement — that open in place and close on a second tap. Read-only.
+// The figures are the billing register's (Settings key "units": Davies invoices and statements
+// brought in by the importer, plus anything issued in the app). Nothing here is drawn, or even
+// loaded, for someone who is not signed in as a trustee; it is cleared again on sign-out. As
+// everywhere in this app that is a screen rule, not an access boundary.
+var FN = { open:false, units:null, loading:false, err:'', at:0, view:{}, doc:{}, more:{} };
+function fnEl(id){ return document.getElementById(id); }
+function fnEsc(s){ return (typeof ptEsc === 'function') ? ptEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function fnCan(){ try { var s = (typeof taSess === 'function') ? taSess() : null; return !!s && (s.role === 'trustee' || s.role === 'admin'); } catch(e){ return false; } }
+function fnR(n){ n = Math.round((Number(n) || 0) * 100) / 100; var s = Math.abs(n).toFixed(2).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return 'R ' + s[0] + ',' + s[1]; }
+function fnMoney(n){ n = Number(n) || 0; return (n < -0.005 ? '−' : '') + fnR(n); }
+function fnDay(iso){ var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || '')); if(!m) return String(iso || ''); return Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1]; }
+function fnNice(s){ return (typeof blNice === 'function') ? blNice(s) : String(s || ''); }
+function fnDoor(u){ return String(u.houseNo || u.section || '').trim(); }
+function fnIsHouse(u){ return u.type !== 'store' && !(Number(u.section) > 12); }
+function fnList(){
+  var all = Object.keys(FN.units || {}).map(function(k){ var u = FN.units[k]; if(u && !u.id) u.id = k; return u; }).filter(function(u){ return u && typeof u === 'object'; });
+  return all.sort(function(a, b){ return (fnIsHouse(b) - fnIsHouse(a)) || (Number(fnDoor(a)) || 0) - (Number(fnDoor(b)) || 0) || fnDoor(a).localeCompare(fnDoor(b)); });
+}
+function fnLedger(u){ return (u.statement && Array.isArray(u.statement.ledger)) ? u.statement.ledger : []; }
+function fnBalance(u){ var run = 0; fnLedger(u).forEach(function(l){ run += Number(l.debit || 0) - Number(l.credit || 0); }); return Math.round(run * 100) / 100; }
+// Invoices and credit notes on a unit, newest first (drafts are not documents yet).
+function fnDocs(u){
+  var out = [];
+  (u.importedInvoices || []).forEach(function(i){ out.push({ kind:'Invoice', no:i.invoiceNo, date:i.date, due:i.due, total:Number(i.total || 0), lines:(i.lines || []).map(function(l){ return { account:l.account || '', desc:l.description || l.desc || '', amount:Number(l.amount || 0), meter:l.meter, period:l.period }; }) }); });
+  (u.invoices || []).forEach(function(i){ if(i.status === 'draft') return; out.push({ kind:'Invoice', no:i.no || '', date:i.date, due:i.dueDate, total:Number(i.total != null ? i.total : i.amount || 0), lines:(i.lines || []).map(function(l){ return { account:l.account || '', desc:l.desc || '', amount:Number(l.total || 0), meter:l.meter, period:l.period, est:l.estimate }; }) }); });
+  (u.creditNotes || []).forEach(function(c){ out.push({ kind:'Credit note', no:c.creditNoteNo, date:c.date, total:-Math.abs(Number(c.total || 0)), lines:(c.lines || []).map(function(l){ return { account:l.account || '', desc:l.desc || l.description || '', amount:-Math.abs(Number(l.amount || 0)) }; }) }); });
+  out.forEach(function(d){ if(!d.total && d.lines.length) d.total = Math.round(d.lines.reduce(function(s, l){ return s + l.amount; }, 0) * 100) / 100; });
+  return out.sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || String(b.no).localeCompare(String(a.no)); });
+}
+function fnMeter(l){
+  var m = l.meter, bits = [];
+  if(m && typeof m === 'object'){ var from = m.prev != null ? m.prev : m.from, to = m.curr != null ? m.curr : (m.cur != null ? m.cur : m.to), used = m.usage != null ? m.usage : m.used;
+    if(from != null && to != null) bits.push('Reading ' + from + ' → ' + to); if(used != null) bits.push('used ' + used); }
+  else if(m) bits.push(String(m));
+  if(l.period && typeof l.period === 'object'){ if(l.period.from || l.period.to) bits.push([l.period.from, l.period.to].filter(Boolean).map(fnDay).join(' to ')); } else if(l.period) bits.push(String(l.period));
+  if(l.est) bits.push('estimate');
+  return bits.join(' · ');
+}
+async function fnLoad(){
+  if(FN.loading || !fnCan()) return; FN.loading = true; FN.err = ''; fnRender();
+  try {
+    var v = await sbGetSetting('units'); if(typeof v === 'string') v = JSON.parse(v);
+    if(!fnCan()){ FN.loading = false; return; }                       // signed out while it was loading
+    FN.units = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; FN.at = Date.now();
+  } catch(e){ FN.err = 'Couldn’t load the billing register — check your connection and try again.'; }
+  FN.loading = false; fnRender();
+}
+function fnToggle(){ FN.open = !FN.open; fnRender(); if(FN.open && !FN.units) fnLoad(); }
+function fnView(id, what){ FN.view[id] = FN.view[id] === what ? '' : what; fnRender(); }
+function fnDoc(id, i){ FN.doc[id] = Number(i) || 0; fnRender(); }
+function fnMore(id){ FN.more[id] = !FN.more[id]; fnRender(); }
+function fnStyle(){
+  if(fnEl('fn-style')) return; var s = document.createElement('style'); s.id = 'fn-style';
+  s.textContent = '.pt-row.pt-row-fn{background:#1b2a44;border-color:#1b2a44;color:#fff;box-shadow:0 4px 14px rgba(27,42,68,.28)}.pt-row-fn .pt-st,.pt-row-fn .pt-cv{color:rgba(255,255,255,.9)}.pt-row-fn .pt-ic{background:rgba(255,255,255,.16)}'
+    + '.fn-beta{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(255,255,255,.2);font:700 11px/1.5 var(--sans);letter-spacing:.4px;vertical-align:2px}'
+    + '.fn-note{margin:0 2px 10px;font:400 12.5px/1.5 var(--sans);color:var(--muted)}.fn-link{min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:600 13px var(--sans);cursor:pointer}'
+    + '.fn-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.fn-tile{min-width:0;padding:10px 12px;border:1px solid var(--border2);border-radius:12px;background:var(--surface)}.fn-tile b{display:block;font:700 16px/1.25 var(--sans);color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fn-tile span{display:block;margin-top:2px;font:500 11.5px/1.35 var(--sans);color:var(--muted)}'
+    + '.fn-unit{position:relative;margin:0 0 12px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);box-shadow:0 1px 3px rgba(16,24,40,.08);overflow:hidden}.fn-unit::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--green,#1e9e6a)}.fn-unit.owe::before{background:#d97706}.fn-unit.late::before{background:var(--red,#d9534f)}.fn-unit.cred::before{background:#3b82c4}'
+    + '.fn-head{display:flex;gap:10px;align-items:flex-start;padding:14px 14px 10px 19px}.fn-who{flex:1;min-width:0}.fn-who b{display:block;font:700 16px/1.3 var(--sans);color:var(--text)}.fn-who span{display:block;margin-top:1px;font:400 12.5px/1.4 var(--sans);color:var(--muted);overflow-wrap:anywhere}'
+    + '.fn-bal{flex:none;text-align:right}.fn-bal b{display:block;font:700 16px/1.3 var(--sans);font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.fn-bal span{display:block;margin-top:1px;font:600 11.5px/1.4 var(--sans);color:var(--muted)}.fn-unit.owe .fn-bal span{color:#b45309}.fn-unit.late .fn-bal span{color:var(--red,#d9534f)}.fn-unit.cred .fn-bal span{color:#2f6ea5}.fn-unit.ok .fn-bal span{color:var(--green,#1e9e6a)}'
+    + '.fn-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 12px 19px}.fn-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 10px;border-radius:12px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font:700 14px var(--sans);cursor:pointer}.fn-btn[aria-expanded=true]{background:#1b2a44;border-color:#1b2a44;color:#fff}.fn-btn svg{flex:none;transition:transform .15s}.fn-btn[aria-expanded=true] svg{transform:rotate(180deg)}.fn-btn:focus-visible,.fn-link:focus-visible{outline:3px solid rgba(31,168,152,.5);outline-offset:2px}'
+    + '.fn-panel{margin:0 12px 12px 17px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2)}.fn-ph{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin-bottom:8px}.fn-ph b{font:700 14px/1.35 var(--sans);color:var(--text)}.fn-ph span{font:400 12.5px/1.4 var(--sans);color:var(--muted)}'
+    + '.fn-sel{width:100%;min-height:44px;margin-bottom:10px;padding:8px 10px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font:400 16px var(--sans)}'
+    + '.fn-line{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--border2)}.fn-line:first-of-type{border-top:none}.fn-lt{flex:1;min-width:0}.fn-lt b{display:block;font:600 13.5px/1.4 var(--sans);color:var(--text);overflow-wrap:anywhere}.fn-lt span{display:block;font:400 12px/1.4 var(--sans);color:var(--muted);overflow-wrap:anywhere}'
+    + '.fn-la{flex:none;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.fn-la b{display:block;font:700 13.5px/1.4 var(--sans);color:var(--text)}.fn-la b.cr{color:var(--green,#1e9e6a)}.fn-la span{display:block;font:400 11.5px/1.4 var(--sans);color:var(--muted)}'
+    + '.fn-total{display:flex;justify-content:space-between;gap:12px;margin-top:4px;padding-top:10px;border-top:2px solid var(--border2);font:700 15px/1.3 var(--sans);color:var(--text);font-variant-numeric:tabular-nums}'
+    + '.fn-age{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}.fn-age div{min-width:0;padding:6px 4px;border:1px solid var(--border2);border-radius:8px;background:var(--surface);text-align:center}.fn-age b{display:block;font:700 12px/1.3 var(--sans);color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fn-age span{display:block;font:500 10.5px/1.3 var(--sans);color:var(--muted)}.fn-age .hot b{color:var(--red,#d9534f)}'
+    + '.fn-empty{padding:14px 8px;text-align:center;font:400 13.5px/1.6 var(--sans);color:var(--muted)}'
+    + '@media (max-width:380px){.fn-age{grid-template-columns:repeat(3,minmax(0,1fr))}.fn-tiles{grid-template-columns:1fr 1fr}.fn-tile:first-child{grid-column:1 / -1}}';
+  document.head.appendChild(s);
+}
+function fnMount(){
+  if(fnEl('fn-box')) return true;
+  var card = fnEl('pt-card'); if(!card) return false;
+  fnStyle(); card.insertAdjacentHTML('afterend', '<div id="fn-box" style="display:none;margin-bottom:10px"></div>');
+  return true;
+}
+var FN_CHEV = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+function fnInvoiceHtml(u){
+  var docs = fnDocs(u), id = fnEsc(u.id);
+  if(!docs.length) return '<div class="fn-panel" id="fn-inv-' + id + '"><div class="fn-empty">No invoices on this unit yet. They appear after the Davies PDFs are imported in the main app, or an invoice is issued there.</div></div>';
+  var i = Math.max(0, Math.min(docs.length - 1, FN.doc[u.id] || 0)), d = docs[i];
+  var h = '<div class="fn-panel" id="fn-inv-' + id + '">'
+    + (docs.length > 1 ? '<label class="fn-note" for="fn-sel-' + id + '" style="display:block;margin:0 0 4px">Which one</label><select class="fn-sel" id="fn-sel-' + id + '" onchange="fnDoc(\'' + id + '\', this.value)">' + docs.map(function(x, k){ return '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>' + fnEsc(fnDay(x.date) + ' · ' + x.kind + (x.no ? ' ' + x.no : '') + ' · ' + fnMoney(x.total)) + '</option>'; }).join('') + '</select>' : '')
+    + '<div class="fn-ph"><b>' + fnEsc(d.kind + (d.no ? ' ' + d.no : '')) + '</b><span>' + fnEsc(fnDay(d.date)) + (d.due ? ' · due ' + fnEsc(fnDay(d.due)) : '') + '</span></div>';
+  h += d.lines.length ? d.lines.map(function(l){ var det = fnMeter(l), acc = l.account && l.account.toLowerCase() !== String(l.desc).toLowerCase() ? l.account : '';
+      return '<div class="fn-line"><div class="fn-lt"><b>' + fnEsc(l.desc || l.account || 'Item') + '</b>' + (acc || det ? '<span>' + fnEsc([acc, det].filter(Boolean).join(' · ')) + '</span>' : '') + '</div><div class="fn-la"><b' + (l.amount < -0.005 ? ' class="cr"' : '') + '>' + fnMoney(l.amount) + '</b></div></div>'; }).join('')
+    : '<div class="fn-empty">The line items of this one were not captured.</div>';
+  return h + '<div class="fn-total"><span>Total</span><span>' + fnMoney(d.total) + '</span></div></div>';
+}
+function fnStatementHtml(u){
+  var led = fnLedger(u), id = fnEsc(u.id), st = u.statement || {};
+  if(!led.length) return '<div class="fn-panel" id="fn-stmt-' + id + '"><div class="fn-empty">No statement on this unit yet. It appears after the Davies statement is imported in the main app.</div></div>';
+  var run = 0, rows = led.map(function(l){ run += Number(l.debit || 0) - Number(l.credit || 0); return { l:l, bal:Math.round(run * 100) / 100 }; }).reverse();
+  var age = st.ageing || ((typeof _computeAgeing === 'function') ? _computeAgeing(led, st.asOf) : null), all = !!FN.more[u.id], show = all ? rows : rows.slice(0, 8);
+  var h = '<div class="fn-panel" id="fn-stmt-' + id + '"><div class="fn-ph"><b>Statement</b><span>' + (st.asOf ? 'as at ' + fnEsc(fnDay(st.asOf)) : rows.length + ' entries') + ' · newest first</span></div>';
+  if(age) h += '<div class="fn-age" role="group" aria-label="Age of what is owed">' + [['current', 'Current'], ['d30', '30 days'], ['d60', '60 days'], ['d90', '90 days'], ['d120', '120+ days']].map(function(k){ var v = Number(age[k[0]] || 0); return '<div' + (k[0] !== 'current' && v > 0.005 ? ' class="hot"' : '') + '><b>' + fnMoney(v) + '</b><span>' + k[1] + '</span></div>'; }).join('') + '</div>';
+  h += show.map(function(r){ var l = r.l, cr = Number(l.credit || 0), dr = Number(l.debit || 0), k = (typeof blLineInfo === 'function') ? blLineInfo(l) : { ic:'', title:l.desc || l.src || '', sub:'' };
+    return '<div class="fn-line"><div class="fn-lt"><b><i aria-hidden="true" style="font-style:normal">' + k.ic + ' </i>' + fnEsc(k.title) + '</b><span>' + fnEsc(fnDay(l.date) + (k.sub && k.sub !== k.title ? ' · ' + k.sub : '')) + '</span></div><div class="fn-la"><b' + (cr > 0.005 ? ' class="cr"' : '') + '>' + (cr > 0.005 ? '−' + fnR(cr) : fnR(dr)) + '</b><span>Bal ' + fnMoney(r.bal) + '</span></div></div>'; }).join('');
+  if(rows.length > 8) h += '<button type="button" class="fn-link" style="width:100%;margin-top:8px;min-height:44px" onclick="fnMore(\'' + id + '\')">' + (all ? 'Show only the latest 8' : 'Show all ' + rows.length + ' entries') + '</button>';
+  return h + '<div class="fn-total"><span>' + (fnBalance(u) < -0.005 ? 'In credit' : 'Balance owing') + '</span><span>' + fnR(fnBalance(u)) + '</span></div></div>';
+}
+function fnUnitHtml(u){
+  var id = fnEsc(u.id), bal = fnBalance(u), st = u.statement || {}, led = fnLedger(u), docs = fnDocs(u), v = FN.view[u.id] || '';
+  var age = led.length ? (st.ageing || ((typeof _computeAgeing === 'function') ? _computeAgeing(led, st.asOf) : null)) : null;
+  var old = age ? Number(age.d30 || 0) + Number(age.d60 || 0) + Number(age.d90 || 0) + Number(age.d120 || 0) : 0;
+  var cls = bal > 0.005 ? (old > 0.005 ? 'late' : 'owe') : bal < -0.005 ? 'cred' : 'ok';
+  var word = !led.length ? 'no statement yet' : cls === 'late' ? 'owing · ' + fnR(old) + ' over 30 days' : cls === 'owe' ? 'owing' : cls === 'cred' ? 'in credit' : 'up to date';
+  var last = docs.filter(function(d){ return d.kind === 'Invoice'; })[0];
+  var h = '<div class="fn-unit ' + cls + '" data-unit="' + id + '"><div class="fn-head"><div class="fn-who"><b>' + (fnIsHouse(u) ? 'Unit ' : 'Garage / store ') + fnEsc(fnDoor(u)) + '</b><span>' + fnEsc(fnNice(u.ownerName) || 'Owner not on file') + '</span>'
+    + (last ? '<span>Latest invoice ' + fnEsc(fnDay(last.date)) + ' · ' + fnMoney(last.total) + '</span>' : '') + '</div><div class="fn-bal"><b>' + (led.length ? fnR(bal) : '—') + '</b><span>' + word + '</span></div></div>'
+    + '<div class="fn-btns"><button type="button" class="fn-btn" aria-expanded="' + (v === 'inv') + '" aria-controls="fn-inv-' + id + '" onclick="fnView(\'' + id + '\',\'inv\')"><span aria-hidden="true">🧾</span> Invoice ' + FN_CHEV + '</button>'
+    + '<button type="button" class="fn-btn" aria-expanded="' + (v === 'stmt') + '" aria-controls="fn-stmt-' + id + '" onclick="fnView(\'' + id + '\',\'stmt\')"><span aria-hidden="true">📒</span> Statement ' + FN_CHEV + '</button></div>';
+  if(v === 'inv') h += fnInvoiceHtml(u); else if(v === 'stmt') h += fnStatementHtml(u);
+  return h + '</div>';
+}
+function fnRender(){
+  if(!fnMount()) return; var box = fnEl('fn-box');
+  if(!fnCan()){ box.style.display = 'none'; box.innerHTML = ''; FN.units = null; FN.open = false; FN.view = {}; FN.doc = {}; FN.more = {}; return; }      // signed out: nothing is kept
+  var keep = {}; Array.prototype.forEach.call(box.querySelectorAll('.fn-unit'), function(el){ keep[el.getAttribute('data-unit')] = 1; });
+  var list = FN.units ? fnList() : [], houses = list.filter(fnIsHouse);
+  var sub = !FN.units ? 'Invoices and statements per unit · trustees only' : houses.length + ' unit' + (houses.length === 1 ? '' : 's') + ' · invoices and statements · trustees only';
+  var h = ptRowHtml({ id:'fn-row', kind:'fn', icon:'💰', title:'Finances <span class="fn-beta">BETA</span>', sub:sub, open:FN.open, controls:'fn-body', onclick:'fnToggle()' });
+  if(FN.open){
+    h += '<div id="fn-body" style="margin-top:10px">';
+    if(FN.loading && !FN.units) h += '<div class="fn-empty">Loading the billing register…</div>';
+    else if(FN.err) h += '<div class="fn-empty" role="alert">' + fnEsc(FN.err) + '<br><button type="button" class="fn-link" style="margin-top:8px" onclick="fnLoad()">Try again</button></div>';
+    else if(!list.length) h += '<div class="fn-empty"><b>No units in the billing register yet.</b><br>Import the Davies invoices and statements under Billing in the main app, and they show here.</div>';
+    else {
+      var owe = 0, nOwe = 0, cred = 0, upd = 0;
+      list.forEach(function(u){ var b = fnLedger(u).length ? fnBalance(u) : 0; if(b > 0.005){ owe += b; nOwe++; } else if(b < -0.005) cred += -b; if((u.updated || 0) > upd) upd = u.updated; });
+      h += '<div class="fn-note" style="display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span>Beta — read only. Figures are from the billing register' + (upd ? ', last updated ' + fnEsc(new Date(upd).toLocaleDateString('en-ZA', { day:'numeric', month:'short', year:'numeric' })) : '') + '. Only signed-in trustees see this.</span><button type="button" class="fn-link" onclick="fnLoad()">' + (FN.loading ? 'Refreshing…' : '↻ Refresh') + '</button></div>'
+        + '<div class="fn-tiles"><div class="fn-tile"><b>' + fnR(owe) + '</b><span>owing in total</span></div><div class="fn-tile"><b>' + nOwe + ' of ' + list.length + '</b><span>accounts owing</span></div><div class="fn-tile"><b>' + fnR(cred) + '</b><span>held in credit</span></div></div>'
+        + list.map(fnUnitHtml).join('');
+    }
+    h += '</div>';
+  }
+  box.innerHTML = h; box.style.display = '';
+}
+function fnInstall(){
+  if(FN.installed) return; FN.installed = true;
+  var pub = (typeof _PUBLIC_MODE !== 'undefined') ? _PUBLIC_MODE : null; if(!pub || pub.kind !== 'submit') return;      // the report page only
+  if(typeof taRender === 'function'){ var t0 = taRender; taRender = function(){ var r = t0.apply(this, arguments); try { fnRender(); } catch(e){} return r; }; }      // follows the sign-in
+  var tries = 0, tick = function(){ if(fnMount()){ fnRender(); return; } if(++tries < 30) setTimeout(tick, 300); }; tick();
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fnInstall); else fnInstall();
+
 </script>
 
 <script>
