@@ -6341,15 +6341,15 @@ document.getElementById('tbody').addEventListener('click', function(e){
 <style id="bl-css">
 /* ═══ Billing UI — mobile-first. Everything is scoped to the billing surfaces
    so it can't leak into the rest of the app. ═══════════════════════════════ */
-#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog,#bl-menu,#bl-toast{
+#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog,#bl-menu,#bl-toast{
   --bl-owe:#f0a06f;--bl-owe-bg:rgba(240,160,111,.12);--bl-owe-bd:rgba(240,160,111,.40);
   --bl-a1:#e6b34a;--bl-a2:#e8873a;--bl-a3:#e05c4a;--bl-a4:#b32d3a;
 }
-body:is(.theme-light,.theme-green,.theme-clean,.theme-portal) :is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog,#bl-menu,#bl-toast){
+body:is(.theme-light,.theme-green,.theme-clean,.theme-portal) :is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog,#bl-menu,#bl-toast){
   --bl-owe:#b4570f;--bl-owe-bg:rgba(180,87,15,.09);--bl-owe-bd:rgba(180,87,15,.35);
 }
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog,#bl-menu) button{font-family:var(--sans)}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog,#bl-menu) :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog,#bl-menu) button{font-family:var(--sans)}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog,#bl-menu) :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ── Buttons ── */
 .bl-btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:600 14px var(--sans);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;text-decoration:none;transition:background .12s,border-color .12s,transform .06s}
@@ -6449,14 +6449,14 @@ body:is(.theme-light,.theme-green,.theme-clean,.theme-portal) :is(#panel-billing
 /* ── Unit table (desktop) ── */
 .bl-tbl{display:none}
 @media(min-width:900px){.bl-tbl{display:block}.bl-cards{display:none}}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb{width:100%;border-collapse:collapse!important;font-size:14px;display:table!important}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb thead{display:table-header-group!important;position:static!important;top:auto!important}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb tbody{display:table-row-group!important}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb tr{display:table-row!important}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb th,
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb td{display:table-cell!important;width:auto!important;padding:11px 12px!important;vertical-align:middle;border:none!important;border-bottom:1px solid var(--border)!important;background:transparent}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb th{font:600 11px var(--sans)!important;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)!important;text-align:left;background:transparent!important;white-space:nowrap}
-:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal) .bl-tb .r{text-align:right!important}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb{width:100%;border-collapse:collapse!important;font-size:14px;display:table!important}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb thead{display:table-header-group!important;position:static!important;top:auto!important}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb tbody{display:table-row-group!important}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb tr{display:table-row!important}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb th,
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb td{display:table-cell!important;width:auto!important;padding:11px 12px!important;vertical-align:middle;border:none!important;border-bottom:1px solid var(--border)!important;background:transparent}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb th{font:600 11px var(--sans)!important;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)!important;text-align:left;background:transparent!important;white-space:nowrap}
+:is(#panel-billing,#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal) .bl-tb .r{text-align:right!important}
 .bl-tb tbody tr.row{cursor:pointer}
 .bl-tb tbody tr.row:hover td{background:var(--surface)}
 .bl-tb tfoot td{font-weight:700}
@@ -6524,13 +6524,13 @@ body:is(.theme-light,.theme-green,.theme-clean,.theme-portal) :is(#panel-billing
 .bl-toast-i.ok{background:var(--green);color:#06210f}
 
 /* ── Full-screen sheets (unit editor + importer) ── */
-#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);align-items:flex-end;justify-content:center}
+#unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);align-items:flex-end;justify-content:center}
 #unit-modal{z-index:700}
 #wc-import-modal{z-index:720}
 .bl-sheet{background:var(--surface);width:100%;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;animation:bl-up .22s ease-out}
 @keyframes bl-up{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
 @media(min-width:768px){
-  #unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal{align-items:center}
+  #unit-modal,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal{align-items:center}
   .bl-sheet{width:min(900px,94vw);height:min(90vh,920px);border-radius:20px;border:1px solid var(--border);box-shadow:0 24px 80px rgba(0,0,0,.5)}
 }
 @media(prefers-reduced-motion:reduce){.bl-sheet,.bl-dlg-card,.bl-menu-panel,.bl-toast-i{animation:none!important}}
@@ -6568,10 +6568,10 @@ body:is(.theme-light,.theme-green,.theme-clean,.theme-portal) :is(#panel-billing
 /* ── Form fields ── */
 .bl-f{display:flex;flex-direction:column;gap:6px;min-width:0}
 .bl-lbl{font:600 12px var(--sans);color:var(--muted)}
-:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog) .bl-in{width:100%;min-width:0;max-width:100%;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font:400 16px var(--sans);outline:none;-webkit-appearance:none;appearance:none;box-shadow:none}
-:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog) .bl-in[type=date]{-webkit-appearance:auto;appearance:auto}
-:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog) .bl-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
-:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#bl-dialog) select.bl-in{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a96ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog) .bl-in{width:100%;min-width:0;max-width:100%;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font:400 16px var(--sans);outline:none;-webkit-appearance:none;appearance:none;box-shadow:none}
+:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog) .bl-in[type=date]{-webkit-appearance:auto;appearance:auto}
+:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog) .bl-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+:is(#unit-modal,#panel-billing,#wc-import-modal,#binv-modal,#run-modal,#bset-modal,#plan-modal,#wr-modal,#er-modal,#us-modal,#rp-modal,#bl-dialog) select.bl-in{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a96ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 .bl-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .bl-grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bl-grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -7062,6 +7062,47 @@ select.tk-in{cursor:pointer}
   .tk-in{font-size:16px}
 }
 
+/* ── v2.54: the list reads like "Current issues logged" on the report page ── */
+.tkt-card.tk-card.tk2{display:block;padding:0;cursor:pointer}
+.tkt-card.tk-card.tk2::before{background:var(--accent)}
+.tkt-card.tk-card.tk2.priority-high::before,.tkt-card.tk-card.tk2.priority-low::before{background:var(--accent)}
+.tkt-card.tk-card.tk2.priority-urgent::before{background:var(--red,#d9534f)}
+.tkt-card.tk-card.tk2.tk-await::before{background:#5b4bc4}
+.tkt-card.tk-card.tk2.type-action::before{background:var(--info,#3b82c4)}
+.tkt-card.tk-card.tk2.tk-done::before,.tkt-card.tk-card.tk2.tk-closed::before{background:var(--green,#1e9e6a)}
+.tkt-card.tk-card.tk2.tk-hold::before{background:#8a96a8}
+.tk2-head{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:14px 14px 14px 19px}
+.tk2 .tk-card-main{display:block;flex:1;min-width:0}
+.tk2 .tk-card-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.tk2-wide{display:block;flex:1 1 100%;min-width:0}
+.tk2-wide .pt-steps{margin-top:2px !important}
+.tk2.tk-hold .pt-steps{opacity:.5;filter:grayscale(1)}
+.tk2-thumb{flex:none;position:relative;width:58px;height:58px;border-radius:10px;overflow:hidden;background:var(--surface2);border:1px solid var(--border2)}
+.tk2-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tk2-thumb b{position:absolute;right:3px;bottom:3px;padding:1px 5px;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;font:700 10px var(--sans)}
+.tk2-latest{display:flex;gap:6px;margin-top:8px;font:400 12.5px/1.45 var(--sans);color:var(--text2)}
+.tk2-latest > span:first-child{flex:none}.tk2-latest > span:last-child{flex:1;min-width:0}
+.tk2-latest-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tk2-latest-by{display:block;font-size:11.5px;color:var(--muted)}
+.tk2 .tk-card-att{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.tk2-foot{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;min-height:44px;padding:4px 14px 4px 19px;border-top:1px solid var(--border2);background:var(--surface2);box-sizing:border-box}
+.tk2-foot .tk-card-foot{margin-top:0;flex:1 1 auto;min-width:0}
+.tk2-res{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font:600 12.5px/1.4 var(--sans)}
+.tk2-metoo{color:var(--accent2,var(--accent))}
+.tk2-see{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 2px;color:var(--info,#3b82c4);text-decoration:none;white-space:nowrap}
+.tk2-see:hover{text-decoration:underline}.tk2-see:focus-visible{outline:3px solid rgba(59,130,196,.5);outline-offset:2px;border-radius:6px}
+.tk2-hid{color:var(--muted);font-weight:400}
+.tk-chip-hold{background:rgba(93,107,130,.13);border-color:rgba(93,107,130,.42);color:#5d6b82}
+.tk-chip-fixed{background:var(--green-bg,rgba(74,222,158,.12));border-color:var(--green-bd,rgba(74,222,158,.4));color:var(--green,#1e9e6a)}
+#panel-tickets #ta-box{margin:8px 20px 6px}
+#panel-tickets #ta-box .ta-card{max-width:760px}
+@media (pointer:coarse){ .tk2-see{min-height:44px} }
+@media (min-width:1000px){
+  #panel-tickets .tk-list:not(.tk-board){display:grid !important;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));align-items:start}
+  #panel-tickets .tk-list:not(.tk-board) > :not(.tkt-card){grid-column:1 / -1}
+}
+@media (max-width:640px){ #panel-tickets #ta-box{margin:8px 14px 6px} }
+
 /* ═══ Usage screen (us.js) ═══ */
 #us-modal{z-index:705}
 #us-body{font-family:var(--sans)}
@@ -7113,6 +7154,48 @@ select.tk-in{cursor:pointer}
   .us-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .us-bars{height:104px;gap:1px}
 }
+
+/* ═══ Reports screen (rp.js) ═══ */
+#rp-modal{z-index:705}
+#rp-body{font-family:var(--sans)}
+.rp-card{background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.05);margin-bottom:12px}
+.rp-h{margin:0;font:700 18px/1.3 var(--sans);color:var(--text)}
+.rp-h3{margin:0 0 8px;font:700 15px/1.3 var(--sans);color:var(--text)}
+.rp-lead{margin:4px 0 12px;font:400 13.5px/1.55 var(--sans);color:var(--muted)}
+.rp-ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
+.rp-f{display:block;min-width:0}
+.rp-f > span{display:block;margin-bottom:4px;font:600 12.5px var(--sans);color:var(--muted)}
+.rp-f > span i{font-style:normal;font-weight:400}
+.rp-f select,.rp-f textarea{width:100%;min-height:44px;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border2);border-radius:10px;background:var(--surface2);color:var(--text);font:400 16px/1.4 var(--sans);outline:none}
+.rp-f select{min-width:230px}
+.rp-f textarea{resize:vertical}
+.rp-f select:focus-visible,.rp-f textarea:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,168,152,.2)}
+.rp-chk,.rp-who{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font:400 14px/1.4 var(--sans);color:var(--text2)}
+.rp-chk input,.rp-who input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--accent)}
+.rp-last{margin-top:10px;font:400 13px/1.5 var(--sans);color:var(--muted)}
+.rp-last b{color:var(--text2)}
+.rp-notef{margin-top:10px}
+.rp-sec{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;margin:16px 2px 8px;font:700 12px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.rp-sum{font:500 12.5px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--text2)}
+.rp-paper{background:#fff;color:#2b3442;border:1px solid var(--border2);border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.08);margin-bottom:12px;overflow:hidden;overflow-wrap:anywhere;transition:opacity .15s}
+.rp-paper.rp-dim{opacity:.55}
+.rp-paper.rp-wait{padding:28px 16px;text-align:center;font:400 14px var(--sans);color:#6b7686}
+.rp-subj{padding:10px 20px;border-bottom:1px solid #e4e9ef;background:#f7f9fb;font:600 13px/1.5 Arial,Helvetica,sans-serif;color:#2b3442}
+.rp-subj span{font-weight:400;color:#6b7686;margin-right:6px}
+.rp-grp{margin:0 0 6px;padding:0;border:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 16px}
+.rp-grp legend{padding:0;margin:6px 0 2px;font:600 12.5px var(--sans);color:var(--muted)}
+.rp-who span{min-width:0}.rp-who b{display:block;font-weight:600;color:var(--text);overflow-wrap:anywhere}.rp-who i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.rp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rp-btn{flex:0 1 auto;min-height:46px;padding:8px 16px;border-radius:12px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:700 14px var(--sans);cursor:pointer}
+.rp-btn.pri{flex:1 1 220px;background:var(--accent);border-color:var(--accent);color:#fff}
+.rp-btn:disabled{opacity:.55;cursor:default}
+.rp-btn:focus-visible,.rp-link:focus-visible{outline:3px solid rgba(31,168,152,.5);outline-offset:2px}
+.rp-ask{margin-top:10px;padding:12px 14px;border:1px solid var(--accent-bd,rgba(31,168,152,.5));border-radius:12px;background:var(--accent-bg,rgba(31,168,152,.08));font:400 14px/1.55 var(--sans);color:var(--text2)}
+.rp-msg{margin:10px 0 0;padding:10px 12px;border-radius:12px;font:600 13.5px/1.5 var(--sans);border:1px solid var(--green-bd,rgba(74,222,158,.5));background:var(--green-bg,rgba(74,222,158,.12));color:var(--text2)}
+.rp-msg.err{border-color:var(--red-bd,rgba(240,111,111,.45));background:var(--red-bg,rgba(240,111,111,.08))}
+.rp-link{min-height:40px;padding:4px 8px;border:none;background:none;color:var(--accent2);font:600 13.5px var(--sans);text-decoration:underline;cursor:pointer}
+.rp-hint{font:400 13px/1.55 var(--sans);color:var(--muted)}
+@media (max-width:560px){ .rp-f{flex:1 1 100%} .rp-f select{min-width:0} .rp-paper .sr{padding:16px 12px !important} .rp-btn{flex:1 1 140px} }
 </style>
 
 
@@ -12675,7 +12758,7 @@ function ptFlowRead(){
   if(f.pub == null) return miss('Please choose whether everyone can follow this on the list.', 'pf-q-pub');
   if(f.anon){ ['pub-name', 'pub-email', 'pub-phone'].forEach(function(id){ var el = document.getElementById(id); if(el) el.value = ''; });
     var wrap = document.getElementById('pf-contact'); if(wrap) Array.prototype.forEach.call(wrap.querySelectorAll('input[type=checkbox]'), function(c){ c.checked = false; }); }
-  return { notify:f.notify, urgent:!!f.urgent && f.notify !== 'none', pub:f.pub !== false, anon:!!f.anon, people:people, who:ptRWho(people) };
+  return { notify:f.notify, urgent:!!f.urgent && f.notify !== 'none', pub:f.pub !== false, anon:!!f.anon, people:people, who:ptRWho(people), esc:ptREscNames(people) };
 }
 
 // ── Who at the managing agent gets it ───────────────────────────────────────────────────────────
@@ -12684,23 +12767,46 @@ function ptFlowRead(){
 // When the resident chooses to email the managing agent, these people are listed under that choice
 // with the right ones ticked for the category picked; the ticks can be changed. The server only
 // ever mails addresses that are in the saved list (functions/_route-shared.js).
-var PT_R = { key:'agent_routing', max:12,
-  roles:{ admin:'Admin and billing', maintenance:'Maintenance and repairs', always:'Managing agent — copied on every report' },
-  def:{ on:true, adminCats:['Admin'], people:[ { name:'Ruaan', email:'ruaan@daviesgroup.co.za', role:'admin' }, { name:'Cheryl', email:'cheryl@daviesgroup.co.za', role:'maintenance' }, { name:'Tara', email:'tara@daviesgroup.co.za', role:'always' } ] } };
+var PT_R = { key:'agent_routing', max:16,
+  roles:{ admin:'Admin and billing', maintenance:'Maintenance and repairs', always:'Managing agent — copied on every report', escalation:'Escalation — only a signed-in trustee can add them' },
+  def:{ v:2, on:true, adminCats:['Admin'], people:[
+    { name:'Myolisi Msutu', email:'myolisi@daviesgroup.co.za', role:'admin', title:'Bookkeeper', about:'Levy billing and statements, water and electricity charges on your account, arrears and debit orders.' },
+    { name:'Ruaan Rossouw', email:'ruaan@daviesgroup.co.za', role:'admin', title:'Debtors & Creditors Clerk', about:'Payments to suppliers and refunds, general account queries, and the water meter readings.' },
+    { name:'Cheryl Woollands', email:'cheryl@daviesgroup.co.za', role:'maintenance', title:'Portfolio Administrator', about:'Maintenance and repairs, contractors and quotes, and insurance claims.' },
+    { name:'Tara Kellerman', email:'tara@daviesgroup.co.za', role:'always', title:'Portfolio Manager', about:'Park Manor’s main contact at Davies: meetings, rules and trustee decisions. Copied on every report.' },
+    { name:'Jason Smit', email:'jason@daviesgroup.co.za', role:'escalation', title:'Head of Accounts', about:'Oversees all accounts and salaries. For a billing or payment matter the accounts team has not resolved.' },
+    { name:'Alré Vister', email:'alre@daviesgroup.co.za', role:'escalation', title:'General Manager', about:'Runs the office day to day. For a service problem, or a matter that has stalled.' },
+    { name:'Anthony Vianello', email:'anthony@daviesgroup.co.za', role:'escalation', title:'Director & Principal', about:'Head of the firm. The last step, when nothing else has worked.' } ] } };
 PT.rt = { v:null, saved:false };
 function ptREmail(x){ return /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(x || '').trim()); }
 function ptRClean(v){
   var seen = {}, people = (v && Array.isArray(v.people) ? v.people : []).slice(0, PT_R.max).map(function(p){
     if(!p || !ptREmail(p.email)) return null; var em = String(p.email).trim().toLowerCase(); if(seen[em]) return null; seen[em] = 1;
-    return { name:String(p.name || '').replace(/[<>]/g, ' ').trim().slice(0, 60) || em, email:em, role:PT_R.roles[p.role] ? p.role : 'maintenance' };
+    var t = function(x, n){ return String(x || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); };
+    return { name:t(p.name, 60) || em, email:em, role:PT_R.roles[p.role] ? p.role : 'maintenance', title:t(p.title, 80), about:t(p.about, 220) };
   }).filter(Boolean);
   var cats = (v && Array.isArray(v.adminCats) ? v.adminCats : ['Admin']).map(function(c){ return String(c || '').trim().slice(0, 60); }).filter(Boolean);
-  return { on:!v || v.on !== false, adminCats:cats, people:people };
+  return { v:(v && Number(v.v)) || 1, on:!v || v.on !== false, adminCats:cats, people:people };
 }
+// A list saved before job titles and escalation existed is brought up to date once (the server does the same):
+// the standard people who are missing are added, and titles and descriptions are filled in where blank.
+function ptRUpgrade(r){
+  if(!r || ptPrefix() || r.v >= 2) return r;
+  var def = ptRClean(PT_R.def), by = {}; r.people.forEach(function(p){ by[p.email] = p; });
+  if(!def.people.some(function(d){ return by[d.email]; })) return r;      // a list of other people entirely: leave it exactly as saved
+  def.people.forEach(function(d){ var p = by[d.email];
+    if(p){ if(!p.title) p.title = d.title; if(!p.about) p.about = d.about; if(/^[^\s]+$/.test(p.name) && d.name.toLowerCase().indexOf(p.name.toLowerCase() + ' ') === 0) p.name = d.name; }
+    else r.people.push(d); });
+  r.people = r.people.slice(0, PT_R.max); r.v = 2; return r;
+}
+function ptRSess(){ try { return (typeof taSess === 'function') ? taSess() : null; } catch(e){ return null; } }
+function ptRCanEsc(){ var s = ptRSess(); return !!s && (s.role === 'trustee' || s.role === 'admin'); }      // escalation is for a signed-in trustee (or admin)
+function ptRDay(r){ return r.people.filter(function(p){ return p.role !== 'escalation'; }); }
+function ptREsc(r){ return r.people.filter(function(p){ return p.role === 'escalation'; }); }
 async function ptRLoad(){
   var v = null; try { v = await sbGetSetting(PT_R.key); if(typeof v === 'string') v = JSON.parse(v); } catch(e){ v = null; }
   var saved = !!v && typeof v === 'object' && !Array.isArray(v);
-  PT.rt.v = saved ? ptRClean(v) : (ptPrefix() ? ptRClean({ on:true, people:[] }) : ptRClean(PT_R.def));      // the standard list is Park Manor's managing agent
+  PT.rt.v = saved ? ptRUpgrade(ptRClean(v)) : (ptPrefix() ? ptRClean({ on:true, people:[] }) : ptRClean(PT_R.def));      // the standard list is Park Manor's managing agent
   PT.rt.saved = saved; return PT.rt.v;
 }
 function ptRCur(){ return PT.rt.v || (ptPrefix() ? ptRClean({ on:true, people:[] }) : ptRClean(PT_R.def)); }
@@ -12709,12 +12815,13 @@ function ptRAdminCat(){ var c = String(window._pubCategory || '').toLowerCase();
 function ptRDefault(){                                               // the people ticked for the category that is picked
   var r = ptRLive(); if(!r) return [];
   var kind = ptRAdminCat() ? 'admin' : 'maintenance', main = r.people.filter(function(p){ return p.role === kind; });
-  if(!main.length) main = r.people.filter(function(p){ return p.role !== 'always'; });
+  if(!main.length) main = r.people.filter(function(p){ return p.role !== 'always' && p.role !== 'escalation'; });
   return main.concat(r.people.filter(function(p){ return p.role === 'always'; })).map(function(p){ return p.email; });
 }
-function ptRChosen(){ var f = PT.flow || {}, r = ptRLive(); if(!r) return []; var list = Array.isArray(f.people) ? f.people : ptRDefault(); return r.people.filter(function(p){ return list.indexOf(p.email) >= 0; }).map(function(p){ return p.email; }); }
+function ptRChosen(){ var f = PT.flow || {}, r = ptRLive(); if(!r) return []; var list = Array.isArray(f.people) ? f.people : ptRDefault(), esc = ptRCanEsc(); return r.people.filter(function(p){ return list.indexOf(p.email) >= 0 && (p.role !== 'escalation' || esc); }).map(function(p){ return p.email; }); }
+function ptREscNames(emails){ return ptREsc(ptRCur()).filter(function(p){ return emails.indexOf(p.email) >= 0; }).map(function(p){ return p.name + (p.title ? ' (' + p.title + ')' : ''); }).join(', '); }
 function ptRNames(emails){ var r = ptRCur(), n = r.people.filter(function(p){ return emails.indexOf(p.email) >= 0; }).map(function(p){ return p.name; }); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : (n[0] || ''); }
-function ptRWho(emails){ var r = ptRCur(); return r.people.filter(function(p){ return emails.indexOf(p.email) >= 0; }).map(function(p){ return p.name + (p.role === 'always' ? '' : ' (' + PT_R.roles[p.role].toLowerCase() + ')'); }).join(', '); }
+function ptRWho(emails){ var r = ptRCur(); return r.people.filter(function(p){ return emails.indexOf(p.email) >= 0; }).map(function(p){ return p.name + (p.title ? ' (' + p.title + ')' : p.role === 'always' || p.role === 'escalation' ? '' : ' (' + PT_R.roles[p.role].toLowerCase() + ')'); }).join(', '); }
 function ptRHtml(){
   var r = ptRLive(); if(!r) return '';
   var chosen = ptRChosen(), adm = ptRAdminCat(), cat = window._pubCategory || '';
@@ -12724,14 +12831,26 @@ function ptRHtml(){
     : 'Ticked for a maintenance matter. Choose “Admin & billing” at the top if it is about levies or your account — or change the ticks here.';
   return '<div id="pf-q-route" role="group" aria-label="Who at the managing agent gets the email" style="margin:-2px 0 2px 14px;padding:10px 12px 8px;border-left:3px solid var(--accent);border-radius:0 12px 12px 0;background:var(--surface2)">'
     + '<div style="font:700 13.5px/1.35 var(--sans);color:var(--text2)">Who at the managing agent gets it</div><div style="font:400 12.5px/1.45 var(--sans);color:var(--muted);margin:1px 0 6px">' + why + '</div>'
-    + r.people.map(function(p, i){ var on = chosen.indexOf(p.email) >= 0;
-        return '<label for="pf-person-' + i + '" style="display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 0;cursor:pointer' + (i ? ';border-top:1px solid var(--border2)' : '') + '">'
-          + '<input id="pf-person-' + i + '" type="checkbox" data-email="' + ptEsc(p.email) + '"' + (on ? ' checked' : '') + ' onchange="ptPick(\'person\',{email:this.getAttribute(\'data-email\'),on:this.checked})" style="width:22px;height:22px;flex:none;margin:0;accent-color:var(--accent)">'
-          + '<span style="min-width:0"><span style="display:block;font:700 14px/1.3 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + ptEsc(p.name) + '</span><span style="display:block;font:400 12.5px/1.4 var(--sans);color:var(--muted)">' + PT_R.roles[p.role] + '</span></span></label>'; }).join('')
-    + '</div>';
+    + ptRDay(r).map(function(p, i){ return row(p, i, 'pf-person-', i > 0); }).join('')
+    + ptREscHtml(r, row) + '</div>';
+  function row(p, i, pre, line){ var on = chosen.indexOf(p.email) >= 0;
+    return '<label for="' + pre + i + '" style="display:flex;align-items:flex-start;gap:12px;min-height:46px;padding:8px 0;cursor:pointer' + (line ? ';border-top:1px solid var(--border2)' : '') + '">'
+      + '<input id="' + pre + i + '" type="checkbox" data-email="' + ptEsc(p.email) + '"' + (on ? ' checked' : '') + ' onchange="ptPick(\'person\',{email:this.getAttribute(\'data-email\'),on:this.checked})" style="width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--accent)">'
+      + '<span style="min-width:0"><span style="display:block;font:700 14px/1.3 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + ptEsc(p.name) + (p.title ? ' <span style="font-weight:500;color:var(--muted)">· ' + ptEsc(p.title) + '</span>' : '') + '</span>'
+      + '<span style="display:block;margin-top:1px;font:400 12.5px/1.45 var(--sans);color:var(--muted);overflow-wrap:anywhere">' + ptEsc(p.about || PT_R.roles[p.role]) + '</span></span></label>'; }
+}
+// Escalation: only there for a trustee (or admin) who is signed in on this page. Nobody is ticked to start with.
+function ptREscHtml(r, row){
+  var esc = ptREsc(r); if(!esc.length || !ptRCanEsc()) return '';
+  var tok = ''; try { tok = (typeof getSessionToken === 'function' && getSessionToken()) || ''; } catch(e){}
+  return '<div id="pf-q-esc" role="group" aria-label="Escalate to senior management" style="margin-top:8px;padding:10px 12px 4px;border:1.5px solid rgba(217,119,6,.45);border-radius:12px;background:rgba(217,119,6,.07)">'
+    + '<div style="font:700 13.5px/1.35 var(--sans);color:var(--text2)">⬆ Escalate <span style="font-weight:500;color:var(--muted)">· trustees only</span></div>'
+    + '<div style="font:400 12.5px/1.45 var(--sans);color:var(--muted);margin:1px 0 2px">For when the usual contact has not sorted it out. Tick who should also get this report; the email is marked “Escalated”. Residents do not see this.</div>'
+    + (tok ? '' : '<div role="status" style="font:600 12.5px/1.45 var(--sans);color:#b45309;margin:4px 0">To escalate, sign out and sign in again first — this sign-in cannot be checked by the server.</div>')
+    + esc.map(function(p, i){ return row(p, i, 'pf-esc-', true); }).join('') + '</div>';
 }
 // One line for the ticket's activity log: who the report was emailed to when it was sent in.
-function ptRouteLog(pf){ pf = pf || {}; if((pf.notify !== 'agent' && pf.notify !== 'both') || !pf.who) return ''; return '📧 Emailed to the managing agent on submission: ' + pf.who; }
+function ptRouteLog(pf){ pf = pf || {}; if((pf.notify !== 'agent' && pf.notify !== 'both') || !pf.who) return ''; return '📧 Emailed to the managing agent on submission: ' + pf.who + (pf.esc ? ' — ⬆ escalated to ' + pf.esc : ''); }
 // Settings: the people, their job, and the off-switch.
 function ptREditRows(){
   var ed = PT.rEdit, inCss = 'width:100%;padding:9px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 15px var(--sans);outline:none;box-sizing:border-box';
@@ -12740,25 +12859,27 @@ function ptREditRows(){
     return '<div style="margin-top:10px;padding:10px;border:1px solid var(--border2);border-radius:10px;background:var(--surface)">'
       + '<div style="display:flex;gap:8px;align-items:center"><input id="pt-rn-' + i + '" type="text" maxlength="60" placeholder="Name" aria-label="Name" value="' + ptEsc(p.name) + '" style="' + inCss + ';flex:1;min-width:0"><button type="button" class="bl-btn" aria-label="Remove ' + ptEsc(p.name || 'this person') + '" onclick="ptREditDel(' + i + ')" style="flex:none;min-width:44px;min-height:40px">✕</button></div>'
       + '<input id="pt-re-' + i + '" type="email" maxlength="120" placeholder="Email address" aria-label="Email address" inputmode="email" autocapitalize="off" spellcheck="false" value="' + ptEsc(p.email) + '" style="' + inCss + ';margin-top:6px">'
-      + '<select id="pt-rr-' + i + '" aria-label="What this person handles" style="' + inCss + ';margin-top:6px">' + Object.keys(PT_R.roles).map(function(k){ return '<option value="' + k + '"' + (p.role === k ? ' selected' : '') + '>' + PT_R.roles[k] + '</option>'; }).join('') + '</select></div>';
+      + '<input id="pt-rt-' + i + '" type="text" maxlength="80" placeholder="Job title, e.g. Bookkeeper" aria-label="Job title" value="' + ptEsc(p.title || '') + '" style="' + inCss + ';margin-top:6px">'
+      + '<input id="pt-ra-' + i + '" type="text" maxlength="220" placeholder="What they handle, in one line" aria-label="What they handle" value="' + ptEsc(p.about || '') + '" style="' + inCss + ';margin-top:6px">'
+      + '<select id="pt-rr-' + i + '" aria-label="Which reports this person gets" style="' + inCss + ';margin-top:6px">' + Object.keys(PT_R.roles).map(function(k){ return '<option value="' + k + '"' + (p.role === k ? ' selected' : '') + '>' + PT_R.roles[k] + '</option>'; }).join('') + '</select></div>';
   }).join('');
 }
-function ptREditCollect(){ var ed = PT.rEdit; if(!ed) return; var g = function(id){ var el = document.getElementById(id); return el ? el.value : ''; }; ed.rows = ed.rows.map(function(p, i){ return { name:g('pt-rn-' + i), email:g('pt-re-' + i), role:g('pt-rr-' + i) || p.role }; }); var on = document.getElementById('pt-r-on'); if(on) ed.on = !!on.checked; }
+function ptREditCollect(){ var ed = PT.rEdit; if(!ed) return; var g = function(id){ var el = document.getElementById(id); return el ? el.value : ''; }; ed.rows = ed.rows.map(function(p, i){ return { name:g('pt-rn-' + i), email:g('pt-re-' + i), role:g('pt-rr-' + i) || p.role, title:g('pt-rt-' + i), about:g('pt-ra-' + i) }; }); var on = document.getElementById('pt-r-on'); if(on) ed.on = !!on.checked; }
 function ptREditPaint(){ var el = document.getElementById('pt-r-rows'); if(el) el.innerHTML = ptREditRows(); }
-function ptREditAdd(){ ptREditCollect(); if(PT.rEdit.rows.length >= PT_R.max) return; PT.rEdit.rows.push({ name:'', email:'', role:'maintenance' }); ptREditPaint(); var el = document.getElementById('pt-rn-' + (PT.rEdit.rows.length - 1)); if(el) el.focus(); }
+function ptREditAdd(){ ptREditCollect(); if(PT.rEdit.rows.length >= PT_R.max) return; PT.rEdit.rows.push({ name:'', email:'', role:'maintenance', title:'', about:'' }); ptREditPaint(); var el = document.getElementById('pt-rn-' + (PT.rEdit.rows.length - 1)); if(el) el.focus(); }
 function ptREditDel(i){ ptREditCollect(); PT.rEdit.rows.splice(i, 1); ptREditPaint(); }
 async function ptREdit(){
   if(typeof _currentRole === 'undefined' || _currentRole !== 'admin' || typeof blDialog !== 'function') return;
   var r = await ptRLoad();
   PT.rEdit = { on:r.on, rows:r.people.map(function(p){ return Object.assign({}, p); }) };
-  var body = '<div class="bl-hint" style="margin-bottom:6px">When a resident reports an issue and chooses to email the managing agent, these people are listed with the right ones ticked: <b>Admin and billing</b> for a report in the “Admin &amp; billing” category, <b>Maintenance and repairs</b> for everything else, and anyone marked <b>copied on every report</b> each time. The resident can change the ticks. Meter readings are not affected.</div>'
+  var body = '<div class="bl-hint" style="margin-bottom:6px">When a resident reports an issue and chooses to email the managing agent, these people are listed with the right ones ticked: <b>Admin and billing</b> for a report in the “Admin &amp; billing” category, <b>Maintenance and repairs</b> for everything else, and anyone marked <b>copied on every report</b> each time. The resident can change the ticks, and sees each person’s job title and the line on what they handle. People marked <b>Escalation</b> are only offered to a trustee who is signed in on the report page, and are never ticked for them. Meter readings are not affected.</div>'
     + '<label for="pt-r-on" style="display:flex;align-items:flex-start;gap:10px;min-height:44px;cursor:pointer"><input id="pt-r-on" type="checkbox"' + (r.on ? ' checked' : '') + ' style="width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--accent)"><span style="font:400 13px/1.5 var(--sans);color:var(--text2)"><b>Send each report to the right person.</b> Untick to go back to emailing everyone with the managing-agent role under Users.</span></label>'
     + '<div id="pt-r-rows">' + ptREditRows() + '</div>'
     + '<button type="button" class="bl-btn" style="width:100%;margin-top:10px" onclick="ptREditAdd()">＋ Add a person</button>';
   var res = await blDialog({ title:'Who at the managing agent gets a report', body:body, cancel:false, buttons:[{ label:'Save', kind:'pri', value:'save', onClick:ptREditCollect }, { label:'Cancel', value:false }] });
   var ed = PT.rEdit; PT.rEdit = null;
   if(res !== 'save' || !ed) return;
-  var typed = ed.rows.filter(function(p){ return String(p.name).trim() || String(p.email).trim(); }), val = ptRClean({ on:ed.on, adminCats:r.adminCats, people:typed });
+  var typed = ed.rows.filter(function(p){ return String(p.name).trim() || String(p.email).trim(); }), val = ptRClean({ v:2, on:ed.on, adminCats:r.adminCats, people:typed });
   if(val.people.length < typed.length && typeof blToast === 'function') blToast((typed.length - val.people.length) + ' left out — each person needs a valid email address, used once', 'err');
   try { await sbSetSetting(PT_R.key, val); await ptRLoad(); if(typeof blToast === 'function') blToast('Saved', 'ok'); }
   catch(e){ if(typeof blToast === 'function') blToast('Couldn’t save — try again.', 'err'); }
@@ -12767,7 +12888,7 @@ async function ptREdit(){
 function ptRSummary(r){
   if(!r.people.length) return 'Nobody listed — everyone with the managing-agent role is emailed';
   var by = function(k){ return r.people.filter(function(p){ return p.role === k; }).map(function(p){ return p.name; }).join(', ') || 'nobody'; };
-  return (r.on ? '' : 'Switched off — everyone with the managing-agent role is emailed. Saved list: ') + 'Admin and billing → ' + by('admin') + ' · Maintenance and repairs → ' + by('maintenance') + ' · Copied on every report → ' + by('always');
+  return (r.on ? '' : 'Switched off — everyone with the managing-agent role is emailed. Saved list: ') + 'Admin and billing → ' + by('admin') + ' · Maintenance and repairs → ' + by('maintenance') + ' · Copied on every report → ' + by('always') + ' · Escalation (trustees) → ' + by('escalation');
 }
 
 // ── Tracker (signed in): who can see a ticket, public updates, "reported fixed" ──
@@ -13566,7 +13687,12 @@ var TA = { open:false, list:null, done:[], loading:false, err:'', busy:'', login
 function taEl(id){ return document.getElementById(id); }
 function taEsc(s){ return (typeof ptEsc === 'function') ? ptEsc(s) : String(s == null ? '' : s); }
 var TA_ROLES = { trustee:'trustee', admin:'admin', management:'managing agent' };
-function taSess(){ try { var s = (typeof getLocalSession === 'function') ? getLocalSession() : null; if(s && s.userId && TA_ROLES[s.role]) return { id:s.userId, name:s.name || s.username || 'Trustee', role:s.role }; } catch(e){} return null; }      // trustees approve; admin and the managing agent look only
+// The same list also sits at the top of the trustees' tracker in the main app (v2.54), so approving looks and works the same in both places.
+function taInTracker(){ return !(typeof _PUBLIC_MODE !== 'undefined' && _PUBLIC_MODE) && !!taEl('ticket-list'); }
+function taVia(){ return taInTracker() ? '' : ' (via the report page)'; }
+function taSess(){
+  try { if(taInTracker()){ var u = (typeof _currentUserObj !== 'undefined') ? _currentUserObj : null; return (u && u.id && TA_ROLES[u.role]) ? { id:u.id, name:u.name || u.username || 'Trustee', role:u.role } : null; } } catch(e){ return null; }
+  try { var s = (typeof getLocalSession === 'function') ? getLocalSession() : null; if(s && s.userId && TA_ROLES[s.role]) return { id:s.userId, name:s.name || s.username || 'Trustee', role:s.role }; } catch(e){} return null; }      // trustees approve; admin and the managing agent look only
 function taNeed(){ return (typeof TRUSTEE_APPROVAL_THRESHOLD !== 'undefined') ? TRUSTEE_APPROVAL_THRESHOLD : 3; }
 function taToast(m, k){ TA.msg = { text:m, kind:k || 'ok' }; taRender(); }
 function taMoney(v){ return (typeof _shareMoney === 'function') ? _shareMoney(v) : ''; }
@@ -13575,7 +13701,7 @@ function taItems(t){ try { return _shareApprovableItems(t); } catch(e){ return [
 function taVotes(t, itemId){ return ((typeof getTicketApprovals === 'function') ? getTicketApprovals(t) : (t.approvals || [])).filter(function(a){ return a && a.quoteId === itemId; }); }
 function taWinner(t){ var c = {}, win = ''; ((typeof getTicketApprovals === 'function') ? getTicketApprovals(t) : []).forEach(function(a){ if(!a) return; c[a.quoteId] = (c[a.quoteId] || 0) + 1; if(c[a.quoteId] >= taNeed() && !win) win = a.quoteId; }); return win; }      // the item that reached the threshold
 // The managing agent's people (Settings → who at the managing agent gets a report) and who is ticked for this ticket's category.
-function taPeople(){ try { var r = (typeof ptRLive === 'function') ? ptRLive() : null; return r ? r.people : []; } catch(e){ return []; } }
+function taPeople(){ try { var r = (typeof ptRLive === 'function') ? ptRLive() : null; return r ? r.people.filter(function(p){ return p.role !== 'escalation'; }) : []; } catch(e){ return []; } }      // the day-to-day people; escalation is a separate, deliberate step on a report
 function taPeopleDefault(t){ var all = taPeople(); if(!all.length) return []; var cats = (ptRCur().adminCats || []).map(function(x){ return x.toLowerCase(); }), kind = cats.indexOf(String(t.category || '').toLowerCase()) >= 0 ? 'admin' : 'maintenance';
   var main = all.filter(function(p){ return p.role === kind; }); if(!main.length) main = all.filter(function(p){ return p.role !== 'always'; });
   return main.concat(all.filter(function(p){ return p.role === 'always'; })).map(function(p){ return p.email; }); }
@@ -13583,16 +13709,27 @@ function taNames(emails){ var n = taPeople().filter(function(p){ return emails.i
 function taDeclines(t, itemId){ return (Array.isArray(t.declines) ? t.declines : []).filter(function(d){ return d && d.quoteId === itemId; }); }      // a trustee said no to this item, with a reason
 function taMineCount(){ var s = taSess(); if(!s || !TA.list) return 0; return TA.list.filter(function(t){ return !((typeof getTicketApprovals === 'function') ? getTicketApprovals(t) : []).some(function(a){ return a.trusteeId === s.id; }) && !(Array.isArray(t.declines) ? t.declines : []).some(function(d){ return d && d.trusteeId === s.id; }); }).length; }
 
+function taSplit(rows, keep){
+  var list = [], done = [], since = Date.now() - 90 * 86400000;
+  Object.keys(rows || {}).forEach(function(id){ var t = rows[id]; if(!t) return; t.id = t.id || id;
+    if(taIsWaiting(t)){ if(keep) TICKETS[id] = t; list.push(t); }
+    else if((t.type || 'maintenance') === 'maintenance' && ['work_in_progress', 'done'].indexOf((typeof normalizeStatus === 'function') ? normalizeStatus(t.status) : t.status) >= 0 && (t.updated || 0) > since && taWinner(t)){ if(keep) TICKETS[id] = t; done.push(t); } });
+  list.sort(function(a, b){ return (b.updated || b.added || 0) - (a.updated || a.added || 0); });
+  done.sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
+  return { list:list, done:done.slice(0, 8) };
+}
+// In the tracker the tickets are already in memory: keep the row in step with them every time the list is drawn.
+function taSync(){
+  if(!taInTracker() || typeof TICKETS === 'undefined' || !taMount()) return;
+  var sp = taSplit(TICKETS, false); TA.list = sp.list; TA.done = sp.done;
+  if(TA.ask && !sp.list.some(function(t){ return t.id === TA.ask.tid; })) TA.ask = null;
+  taRender();
+}
 async function taLoad(){
   if(TA.loading) return; TA.loading = true; TA.err = ''; taRender();
   try {
-    var rows = await sbLoadAll('tickets'), list = [];
-    var done = [], since = Date.now() - 90 * 86400000;
-    Object.keys(rows || {}).forEach(function(id){ var t = rows[id]; if(!t) return; t.id = t.id || id;
-      if(taIsWaiting(t)){ TICKETS[id] = t; list.push(t); }
-      else if((t.type || 'maintenance') === 'maintenance' && ['work_in_progress', 'done'].indexOf((typeof normalizeStatus === 'function') ? normalizeStatus(t.status) : t.status) >= 0 && (t.updated || 0) > since && taWinner(t)){ TICKETS[id] = t; done.push(t); } });
-    list.sort(function(a, b){ return (b.updated || b.added || 0) - (a.updated || a.added || 0); });
-    done.sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); }); TA.done = done.slice(0, 8);
+    var rows = await sbLoadAll('tickets'), sp = taSplit(rows, true), list = sp.list; TA.done = sp.done;
+    if(taInTracker()){ try { if(typeof ptRLoad === 'function') await ptRLoad(); } catch(e){} }
     var ids = []; list.concat(TA.done).forEach(function(t){ (t.linkedDocIds || []).forEach(function(d){ if(!INVOICES[d]) ids.push(d); }); if(t.quotes) Object.keys(t.quotes).forEach(function(k){ var q = t.quotes[k]; if(q && q.docId && !INVOICES[q.docId]) ids.push(q.docId); }); });
     if(ids.length && typeof fetchMissingInvoices === 'function'){ try { await fetchMissingInvoices(ids); } catch(e){} }
     try { if(typeof SUPPLIERS !== 'undefined' && !Object.keys(SUPPLIERS).length){ var sup = await sbLoadAll('suppliers', { global:true }); Object.keys(sup || {}).forEach(function(k){ SUPPLIERS[k] = sup[k]; }); } } catch(e){}
@@ -13630,6 +13767,8 @@ function taStyle(){
 // The boxes this needs on the landing: the Approvals row under the notices, and a quiet sign-in line at the bottom.
 function taMount(){
   if(taEl('ta-box')) return true;
+  if(taInTracker()){ taStyle(); try { if(typeof ptStyle === 'function') ptStyle(); } catch(e){}
+    taEl('ticket-list').insertAdjacentHTML('beforebegin', '<div id="ta-box" class="ta-in-tracker" style="display:none"></div><div id="ta-signin" style="display:none"></div>'); return true; }
   var em = taEl('pt-notices'), inst = taEl('pt-install'); if(!em || !inst) return false;      // right under the notices: the first thing a signed-in trustee sees
   taStyle();
   em.insertAdjacentHTML('afterend', '<div id="ta-box" style="display:none;margin-bottom:10px"></div>');
@@ -13638,7 +13777,8 @@ function taMount(){
 }
 function taRender(){
   if(!taMount()) return;
-  var box = taEl('ta-box'), sign = taEl('ta-signin'), s = taSess();
+  var box = taEl('ta-box'), sign = taEl('ta-signin'), s = taSess(), trk = taInTracker();
+  if(trk && (!s || !TA.list || (!TA.list.length && !TA.done.length))){ box.style.display = 'none'; box.innerHTML = ''; return; }      // in the tracker the row is only there when there is something in it
   // not signed in: only the quiet line (and the sign-in box when it is opened)
   if(!s){
     box.style.display = 'none'; box.innerHTML = '';
@@ -13654,9 +13794,10 @@ function taRender(){
   var sub = TA.list == null ? 'Quotes and proposals for the trustees' : !n ? (TA.done.length ? 'Nothing is waiting · ' + TA.done.length + ' approved' : 'Nothing is waiting') : (isTrustee && mine ? mine + ' waiting for your approval' : n + ' awaiting approval');
   var h = ptRowHtml({ id:'ta-row', kind:'ta', icon:'🗳', title:'Awaiting approval', sub:sub, open:TA.open, controls:'ta-body', onclick:'taToggle()' });
   if(TA.open){
-    h += '<div id="ta-body" style="margin-top:10px"><div class="ta-bar"><span>Signed in as <b>' + taEsc(s.name) + '</b>' + ' · ' + TA_ROLES[s.role] + '</span><span><button type="button" class="ta-link" onclick="taLoad()">↻ Refresh</button> <button type="button" class="ta-link" onclick="taSignOut()">Sign out</button></span></div>';
+    h += '<div id="ta-body" style="margin-top:10px"><div class="ta-bar">' + (trk ? '<span>The same list trustees get on the report page. Approve here, or open the ticket for everything else.</span><span><button type="button" class="ta-link" onclick="taLoad()">↻ Refresh</button></span>'
+      : '<span>Signed in as <b>' + taEsc(s.name) + '</b>' + ' · ' + TA_ROLES[s.role] + '</span><span><button type="button" class="ta-link" onclick="taLoad()">↻ Refresh</button> <button type="button" class="ta-link" onclick="taSignOut()">Sign out</button></span>') + '</div>';
     if(TA.msg) h += '<div id="ta-msg" role="status" aria-live="polite" class="ta-msg ' + (TA.msg.kind === 'err' ? 'err' : 'ok') + '">' + taEsc(TA.msg.text) + '</div>';
-    if(!isTrustee) h += '<div class="ta-empty" style="text-align:left;padding:10px 12px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2);margin-bottom:12px">' + (s.role === 'management' ? 'You are signed in for the managing agent. You can see what is waiting for the trustees and what they have approved; only a trustee approves.' : 'You are signed in as an admin. On this page only a trustee approves, in their own name. To record an approval on a trustee’s behalf, use the ticket in the main app.') + '</div>';
+    if(!isTrustee) h += '<div class="ta-empty" style="text-align:left;padding:10px 12px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2);margin-bottom:12px">' + (s.role === 'management' ? 'You are signed in for the managing agent. You can see what is waiting for the trustees and what they have approved; only a trustee approves.' : (trk ? 'Only a trustee approves here, in their own name. To record an approval on a trustee’s behalf, open the ticket.' : 'You are signed in as an admin. On this page only a trustee approves, in their own name. To record an approval on a trustee’s behalf, use the ticket in the main app.')) + '</div>';
     if(TA.loading && !TA.list) h += '<div class="ta-empty">Loading…</div>';
     else if(TA.err) h += '<div class="ta-empty">' + taEsc(TA.err) + '</div>';
     else if(!n) h += '<div class="ta-empty"><b>Nothing is waiting for approval.</b><br>When a ticket is moved to “Awaiting trustee approval”, its quotes and proposals appear here.</div>';
@@ -13671,7 +13812,8 @@ function taCard(t, s, isTrustee){
   var meta = [(t.ticketNumber != null ? '#' + t.ticketNumber : ''), t.category || '', t.unit ? 'Unit ' + t.unit : '', (typeof ptDay === 'function' && (t.added || t.dateOpen)) ? 'logged ' + ptDay(t.added || Date.parse(t.dateOpen)) : ''].filter(Boolean).join(' · ');
   var h = '<div class="ta-card" data-ticket="' + taEsc(t.id) + '"><div class="ta-head"><div class="ta-meta">' + taEsc(meta) + '</div><div class="ta-title">' + taEsc(t.title || 'Untitled') + '</div>'
     + (desc ? '<div class="ta-desc' + (long && !openDesc ? ' clamp' : '') + '">' + taEsc(desc) + '</div>' + (long ? '<button type="button" class="ta-more" onclick="taMore(\'' + taEsc(t.id) + '\')">' + (openDesc ? 'Show less' : 'Read it all') + '</button>' : '') : '') + '</div>';
-  h = h.replace(/<\/div>$/, '') + taPhotos(t) + taFacts(t) + '</div>';      // still inside the card's head
+  h = h.replace(/<\/div>$/, '') + taPhotos(t) + taFacts(t)
+    + (taInTracker() ? '<button type="button" class="ta-link ta-open" style="margin-top:8px;min-height:44px" onclick="openTicketModal(\'' + taEsc(t.id) + '\')">Open the ticket ›</button>' : '') + '</div>';      // still inside the card's head
   if(!items.length) return h + '<div class="ta-empty" style="padding-top:0">No quote or proposal has been added to this ticket yet.</div></div>';
   h += items.map(function(it){
     var votes = taVotes(t, it.id), mine = votes.some(function(a){ return a.trusteeId === s.id; }), met = votes.length >= need, amt = taMoney(it.amount), busy = TA.busy === t.id + '|' + it.id;
@@ -13801,12 +13943,14 @@ async function taLogin(){
   try { _currentUserObj = user; _currentRole = user.role; _isAdmin = (user.role === 'admin'); } catch(e){}
   TA.loginBusy = false; TA.login = false; TA.loginErr = ''; TA.open = true; TA.list = null;
   taRender(); taLoad(); try { taEl('ta-box').scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
+  try { if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
 }
 function taSignOut(){
   try { if(typeof clearLocalSession === 'function') clearLocalSession(); } catch(e){}
   try { if(typeof setSessionToken === 'function') setSessionToken(null); } catch(e){}
   try { _currentUserObj = null; _currentRole = null; _isAdmin = false; } catch(e){}
   TA.open = false; TA.list = null; TA.ask = null; TA.msg = null; taRender();
+  try { if(typeof PT !== 'undefined' && PT.flow) PT.flow.people = null; if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
 }
 // The newest copy of the ticket, so two trustees approving close together do not overwrite each other.
 async function taFresh(id){
@@ -13814,7 +13958,7 @@ async function taFresh(id){
     if(row && row.data){ var t = row.data; t.id = t.id || id; return t; } } catch(e){}
   return TICKETS[id] || null;
 }
-async function taSave(t){ TICKETS[t.id] = t; await sbUpsert('tickets', t.id, t); }
+async function taSave(t){ TICKETS[t.id] = t; await sbUpsert('tickets', t.id, t); if(taInTracker()){ clearTimeout(TA.redraw); TA.redraw = setTimeout(function(){ try { renderTickets(); } catch(e){} }, 60); } }
 // Email the ticked people at the managing agent. Returns the sentence for the message line.
 async function taTell(t, itemId, people){
   if(!taPeople().length) return '';
@@ -13832,7 +13976,7 @@ async function taTell(t, itemId, people){
 }
 function taToWip(t, label, who){
   t.status = 'work_in_progress'; t.log = t.log || [];
-  t.log.push({ type:'status', text:'▶ Set to In Progress — ' + taNeed() + ' trustees approved: ' + label + ' (' + who + ', via the report page)', ts:Date.now() + 1 });
+  t.log.push({ type:'status', text:'▶ Set to In Progress — ' + taNeed() + ' trustees approved: ' + label + ' (' + who + (taInTracker() ? '' : ', via the report page') + ')', ts:Date.now() + 1 });
   try { if(typeof notifyReporterStatusChange === 'function') notifyReporterStatusChange(t, 'work_in_progress'); } catch(e){}
 }
 function taApprove(tid, itemId, undo){ var s = taSess(); if(!s || s.role !== 'trustee' || TA.busy || !TICKETS[tid]) return; TA.ask = { tid:tid, itemId:itemId, kind:undo ? 'undo' : 'approve', people:taPeopleDefault(TICKETS[tid]) }; TA.msg = null; taRender(); }
@@ -13851,13 +13995,13 @@ async function taDoDecline(tid, itemId, undo, reason){
     if(!it){ TA.busy = ''; TA.ask = null; taToast('That quote is no longer on the ticket.', 'err'); return taLoad(); }
     var mineNo = function(d){ return d && d.quoteId === itemId && d.trusteeId === s.id; }, had = (Array.isArray(t.declines) ? t.declines : []).some(mineNo);
     t.declines = (Array.isArray(t.declines) ? t.declines : []).filter(function(d){ return d && !mineNo(d); }); t.log = t.log || [];
-    if(undo){ if(had) t.log.push({ type:'status', text:'↩ Decline withdrawn by ' + s.name + ' (via the report page): ' + it.name, ts:Date.now() }); }
+    if(undo){ if(had) t.log.push({ type:'status', text:'↩ Decline withdrawn by ' + s.name + taVia() + ': ' + it.name, ts:Date.now() }); }
     else {
-      t.declines.push({ quoteId:itemId, trusteeId:s.id, trusteeName:s.name, reason:reason, ts:Date.now(), viaReportPage:true });
+      t.declines.push({ quoteId:itemId, trusteeId:s.id, trusteeName:s.name, reason:reason, ts:Date.now(), viaReportPage:!taInTracker() });
       var approvals = (typeof getTicketApprovals === 'function' ? getTicketApprovals(t) : []).slice(), n0 = approvals.length;
       approvals = approvals.filter(function(a){ return !(a && a.quoteId === itemId && a.trusteeId === s.id); });      // saying no takes back this trustee's yes
       if(approvals.length !== n0){ t.approvals = approvals; t.approvedQuoteId = null; t.approvedBy = null; t.approvedByName = null; t.approvedAt = null; }
-      t.log.push({ type:'status', text:'✗ ' + it.kind + ' declined by ' + s.name + ' (via the report page): ' + it.name + (taMoney(it.amount) ? ' (' + taMoney(it.amount) + ')' : '') + ' — reason: ' + reason, ts:Date.now() });
+      t.log.push({ type:'status', text:'✗ ' + it.kind + ' declined by ' + s.name + taVia() + ': ' + it.name + (taMoney(it.amount) ? ' (' + taMoney(it.amount) + ')' : '') + ' — reason: ' + reason, ts:Date.now() });
     }
     t.updated = Date.now(); await taSave(t);
     taToast(undo ? 'Your decline was taken back' : 'Declined — your reason is recorded', 'ok');
@@ -13883,8 +14027,8 @@ async function taDoApprove(tid, itemId, undo){
     approvals.forEach(function(a, i){ if(a && a.quoteId === itemId && a.trusteeId === s.id) at = i; });
     var money = taMoney(it.amount), label = it.name + (money ? ' (' + money + ')' : ''), moved = false;
     t.log = t.log || [];
-    if(undo){ if(at >= 0){ approvals.splice(at, 1); t.log.push({ type:'status', text:'↩ Approval withdrawn by ' + s.name + ' (via the report page): ' + it.name, ts:Date.now() }); } }
-    else if(at < 0){ approvals.push({ quoteId:itemId, trusteeId:s.id, trusteeName:s.name, ts:Date.now(), recordedBy:null, viaReportPage:true }); t.log.push({ type:'status', text:'✓ ' + it.kind + ' approved by ' + s.name + ' (via the report page): ' + label, ts:Date.now() }); }
+    if(undo){ if(at >= 0){ approvals.splice(at, 1); t.log.push({ type:'status', text:'↩ Approval withdrawn by ' + s.name + taVia() + ': ' + it.name, ts:Date.now() }); } }
+    else if(at < 0){ approvals.push({ quoteId:itemId, trusteeId:s.id, trusteeName:s.name, ts:Date.now(), recordedBy:null, viaReportPage:!taInTracker() }); t.log.push({ type:'status', text:'✓ ' + it.kind + ' approved by ' + s.name + taVia() + ': ' + label, ts:Date.now() }); }
     t.approvals = approvals; t.approvedQuoteId = null; t.approvedBy = null; t.approvedByName = null; t.approvedAt = null; t.updated = Date.now();
     if(!undo && Array.isArray(t.declines)) t.declines = t.declines.filter(function(d){ return d && !(d.quoteId === itemId && d.trusteeId === s.id); });
     if(!undo && approvals.filter(function(a){ return a.quoteId === itemId; }).length >= need){ taToWip(t, label, 'the last approval was ' + s.name + '’s'); moved = true; }
@@ -13928,7 +14072,13 @@ async function taDoc(id){
 }
 function taInstall(){
   if(TA.installed) return; TA.installed = true;
-  var pub = (typeof _PUBLIC_MODE !== 'undefined') ? _PUBLIC_MODE : null; if(!pub || pub.kind !== 'submit') return;
+  var pub = (typeof _PUBLIC_MODE !== 'undefined') ? _PUBLIC_MODE : null;
+  if(!pub){      // the main app: the row lives above the tracker's list
+    if(typeof renderTickets === 'function'){ var r0 = renderTickets; renderTickets = function(){ var r = r0.apply(this, arguments); try { taSync(); } catch(e){} return r; }; }
+    try { taSync(); } catch(e){}
+    return;
+  }
+  if(pub.kind !== 'submit') return;
   var tries = 0, tick = function(){ if(taMount()){ taRender(); var s = taSess(); if(s){ taLoad(); } return; } if(++tries < 30) setTimeout(tick, 300); }; tick();
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', taInstall); else taInstall();
@@ -13942,43 +14092,79 @@ if(document.readyState === 'loading') document.addEventListener('DOMContentLoade
 function tkEl(id){ return document.getElementById(id); }
 function tkEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
 
-// ── A ticket in the list ────────────────────────────────────────────────────
+// ── A ticket in the list — drawn like an issue under "Current issues logged" on the report page ──
+// Same card: the coloured edge, the line of small facts, the title, the five named steps, the expected
+// date and the latest update. On top of that a trustee sees what residents do not: who reported it,
+// files, notes, approvals — and, along the foot, how the ticket stands on the report page (Me too
+// count, a link to see it there, or that it is hidden from residents).
 var TK_STEPS = ['open', 'awaiting_quote', 'awaiting_trustee_approval', 'work_in_progress', 'done', 'closed'];
+var TK_LABEL = { open:'Reported', awaiting_quote:'Obtaining quotes', awaiting_trustee_approval:'Awaiting approval', work_in_progress:'In progress', done:'Done', on_hold:'On hold', closed:'Closed' };      // the report page's words
+function tkNorm(s){ return (typeof normalizeStatus === 'function') ? normalizeStatus(s || 'open') : (s || 'open'); }
 function tkStepsHtml(status){
-  var st = (typeof normalizeStatus === 'function') ? normalizeStatus(status) : status, cur = Math.max(0, TK_STEPS.indexOf(st));
-  var fin = cur >= TK_STEPS.indexOf('done');
+  var st = tkNorm(status);
+  if(typeof ptStepsHtml === 'function') return ptStepsHtml({ status:st });
+  var cur = Math.max(0, TK_STEPS.indexOf(st)), fin = cur >= TK_STEPS.indexOf('done');
   return '<div class="tk-steps" aria-hidden="true">' + TK_STEPS.map(function(x, i){ return '<i class="' + (i <= cur ? (fin ? 'on fin' : 'on') : '') + '"></i>'; }).join('') + '</div>';
+}
+function tkPub(id){ try { return (typeof PT !== 'undefined' && PT.list) ? (PT.list.filter(function(x){ return x.id === id; })[0] || null) : null; } catch(e){ return null; } }      // the issue as the report page has it
+function tkAgo(ts){ return (typeof ptAgo === 'function') ? ptAgo(ts) : ''; }
+function tkThumbHtml(t){
+  var pics = [];
+  (t.linkedDocIds || []).forEach(function(id){ var inv = (typeof INVOICES !== 'undefined') ? INVOICES[id] : null; if(!inv || inv.docType === 'Quote') return;
+    var isImg = /^image\//i.test(inv.type || '') || /\.(jpe?g|png|webp|gif|heic)$/i.test(inv.name || ''), src = inv.thumb || (isImg ? (inv.url || inv.data || '') : '');
+    if(/^(https:\/\/|data:image\/)/i.test(src)) pics.push(src); });
+  if(!pics.length) return '';
+  return '<span class="tk2-thumb"><img src="' + tkEsc(pics[0]) + '" alt="" loading="lazy" onerror="this.parentNode.style.display=\'none\'">' + (pics.length > 1 ? '<b>' + pics.length + '</b>' : '') + '</span>';
+}
+// The latest thing said on the ticket, and whether residents can see it.
+function tkLatestHtml(t, p, pub){
+  var seen = p && p.updates ? p.updates.filter(function(u){ return u && !u.hidden && String(u.text || '').trim(); }) : [], u = seen.length ? seen[seen.length - 1] : null;
+  var notes = (t.log || []).filter(function(e){ return e && e.type === 'note' && String(e.text || '').trim(); }), n = notes.length ? notes[notes.length - 1] : null;
+  var useNote = n && (!u || (n.ts || 0) > (u.ts || 0) + 1000) && !(pub && n.pub && !p);
+  var text, who, icon, vis;
+  if(u && !useNote){ text = u.text; icon = u.role === 'trustee' ? '🛡' : '💬'; who = u.role === 'trustee' ? 'Trustees' : 'A resident'; vis = 'residents see this'; }
+  else if(n){ text = n.text; icon = '📝'; who = 'Note'; vis = (n.pub || (n.pid && seen.length)) && pub ? 'residents see this' : 'trustees only'; }
+  else return '';
+  var ts = (u && !useNote) ? u.ts : n.ts;
+  return '<span class="pt-latest tk2-latest"><span aria-hidden="true">' + icon + '</span><span><span class="tk2-latest-text">' + tkEsc(text) + '</span><span class="tk2-latest-by">' + [who, tkAgo(ts), vis].filter(Boolean).map(tkEsc).join(' · ') + '</span></span></span>';
 }
 // x: what renderTickets has already worked out for this ticket (date, counts, pills).
 function tkCardHtml(t, x){
   x = x || {};
   var ttype = x.ttype || t.type || 'maintenance', action = ttype === 'action';
-  var st = (typeof normalizeStatus === 'function') ? normalizeStatus(t.status || 'open') : (t.status || 'open');
+  var st = tkNorm(t.status), fin = st === 'done' || st === 'closed';
   var pri = action ? '' : (t.priority || 'medium');
-  var pub = !action && typeof ptIsPublic === 'function' && ptIsPublic(t) && st !== 'closed';
+  var pub = !action && typeof ptIsPublic === 'function' && ptIsPublic(t) && st !== 'closed' && st !== 'on_hold', p = pub ? tkPub(t.id) : null;
   var meta = [t.ticketNumber ? '#' + t.ticketNumber : '', action ? 'Action item' : (t.category || ''), t.unit ? 'Unit ' + t.unit : '', x.d || ''].filter(Boolean).map(tkEsc).join(' · ');
   var chip = function(txt, cls, title){ return '<span class="tk-chip ' + cls + '"' + (title ? ' title="' + tkEsc(title) + '"' : '') + '>' + txt + '</span>'; };
-  var chips = (typeof tktStatusBadge === 'function' ? tktStatusBadge(t.status) : '')
-    + (pri === 'urgent' ? chip('🚨 Urgent', 'tk-chip-urgent') : pri === 'high' ? chip('High priority', 'tk-chip-high') : pri === 'low' ? chip('Low priority', 'tk-chip-low') : '')
-    + (pub ? chip('🌐 On the report page', 'tk-chip-pub', 'Residents can see this issue on the report page') : '')
+  var chips = (action ? (typeof tktStatusBadge === 'function' ? tktStatusBadge(t.status) : '') : '')
+    + (st === 'on_hold' ? chip('⏸ On hold', 'tk-chip-hold') : '') + (st === 'closed' ? chip('Closed', 'tk-chip-low') : '')
+    + (p && p.fixed && !fin ? chip('✓ Reported fixed', 'tk-chip-fixed', 'A resident said this has been fixed') : '')
+    + (pri === 'urgent' && !fin ? chip('🚨 Urgent', 'tk-chip-urgent') : pri === 'high' && !fin ? chip('High priority', 'tk-chip-high') : pri === 'low' && !fin ? chip('Low priority', 'tk-chip-low') : '')
     + (x.awaitApprovalPill || '') + (x.subPill || '') + (x.duePill || '');
-  var foot = [];
-  if(!action && t.reporter) foot.push('<span>👤 ' + tkEsc(t.reporter) + '</span>');
-  if(action && t.reporter) foot.push('<span>👤 ' + tkEsc(t.reporter) + '</span>');
-  if(x.docCount) foot.push('<span class="tk-foot-docs">📎 ' + x.docCount + ' file' + (x.docCount !== 1 ? 's' : '') + '</span>');
-  if(x.logCount) foot.push('<span>💬 ' + x.logCount + ' note' + (x.logCount !== 1 ? 's' : '') + '</span>');
-  if(t.expectedBy && st !== 'closed' && st !== 'done') foot.push('<span>📅 expected ' + tkEsc(tkDay(t.expectedBy)) + '</span>');
-  return '<div class="tkt-card tk-card priority-' + (t.priority || 'medium') + ' status-' + (t.status || 'open') + ' type-' + ttype + (st === 'done' ? ' tk-done' : '') + (st === 'closed' ? ' tk-closed' : '') + (st === 'on_hold' ? ' tk-hold' : '') + '" role="button" tabindex="0" onclick="openTicketModal(\'' + t.id + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openTicketModal(\'' + t.id + '\')}">'
-    + '<div class="tk-card-main">'
-    +   '<div class="tk-card-meta">' + meta + '</div>'
-    +   '<div class="tk-card-title">' + tkEsc(t.title) + '</div>'
-    +   (t.desc ? '<div class="tk-card-desc">' + tkEsc(String(t.desc).slice(0, 160)) + '</div>' : '')
-    +   '<div class="tk-card-chips">' + chips + '</div>'
-    +   (action ? '' : tkStepsHtml(st === 'on_hold' ? (t.heldFrom || 'open') : t.status))
-    +   (foot.length ? '<div class="tk-card-foot">' + foot.join('') + '</div>' : '')
-    +   (x.attHtml ? '<div class="tk-card-att">' + x.attHtml + '</div>' : '')
+  var exp = '';
+  if(!action && t.expectedBy && !fin && st !== 'on_hold' && typeof ptExpectedHtml === 'function') exp = ptExpectedHtml({ expected:(typeof ptNDate === 'function') ? ptNDate(t.expectedBy) : t.expectedBy, status:st });
+  var facts = [];
+  if(t.reporter) facts.push('<span>👤 ' + tkEsc(t.reporter) + '</span>');
+  if(x.docCount) facts.push('<span class="tk-foot-docs">📎 ' + x.docCount + ' file' + (x.docCount !== 1 ? 's' : '') + '</span>');
+  if(x.logCount) facts.push('<span>💬 ' + x.logCount + ' note' + (x.logCount !== 1 ? 's' : '') + '</span>');
+  var res = '';
+  if(!action){
+    var mt = p && Number(p.metoo) ? '<span class="tk2-metoo" title="Other residents who tapped Me too on the report page">🙋 ' + Number(p.metoo) + ' Me too</span>' : '';
+    if(pub) res = mt + '<a class="tk2-see" href="' + tkEsc(typeof ptPageLink === 'function' ? ptPageLink(t.ticketNumber != null ? t.ticketNumber : t.id) : '?report') + '" target="_blank" rel="noopener" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" aria-label="On the report page — see it as residents do (opens in a new tab)">🌐 On the report page <span aria-hidden="true">↗</span></a>';
+    else if(st === 'on_hold') res = '<span class="tk2-hid">Off the report page while on hold</span>';
+    else if(st !== 'closed') res = '<span class="tk2-hid">Hidden from residents</span>';
+  }
+  var open = 'openTicketModal(\'' + t.id + '\')';
+  return '<div class="tkt-card tk-card tk2 priority-' + (t.priority || 'medium') + ' status-' + (t.status || 'open') + ' type-' + ttype + (st === 'done' ? ' tk-done' : '') + (st === 'closed' ? ' tk-closed' : '') + (st === 'on_hold' ? ' tk-hold' : '') + (st === 'awaiting_trustee_approval' ? ' tk-await' : '') + '" role="button" tabindex="0" onclick="' + open + '" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();' + open + '}">'
+    + '<div class="tk2-head">'
+    +   '<span class="tk-card-main"><span class="pt-item-meta tk-card-meta">' + meta + '</span><span class="pt-item-title tk-card-title">' + tkEsc(t.title) + '</span>' + (chips ? '<span class="tk-card-chips">' + chips + '</span>' : '') + '</span>'
+    +   tkThumbHtml(t)
+    +   '<span class="tk-card-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>'
+    +   '<span class="tk2-wide">' + (action ? '' : tkStepsHtml(st === 'on_hold' ? (t.heldFrom || 'open') : st)) + exp + tkLatestHtml(t, p, pub)
+    +     (x.attHtml ? '<span class="tk-card-att">' + x.attHtml + '</span>' : '') + '</span>'
     + '</div>'
-    + '<span class="tk-card-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>'
+    + (facts.length || res ? '<div class="tk2-foot"><span class="tk-card-foot">' + facts.join('') + '</span><span class="tk2-res">' + res + '</span></div>' : '')
     + '</div>';
 }
 function tkDay(v){ try { return new Date(String(v) + 'T12:00:00').toLocaleDateString('en-ZA', { day:'numeric', month:'short' }); } catch(e){ return v; } }
@@ -14092,7 +14278,8 @@ function tkChipCounts(){
   var host = tkEl('tkt-filter-chips'); if(!host || typeof TICKETS === 'undefined') return;
   var counts = {}; Object.keys(TICKETS).forEach(function(k){ var t = TICKETS[k]; if(!t) return; var st = (typeof normalizeStatus === 'function') ? normalizeStatus(t.status) : t.status; counts[st] = (counts[st] || 0) + 1; });
   Array.prototype.forEach.call(host.querySelectorAll('.tkt-filter-btn[data-f]'), function(b){
-    var n = counts[b.getAttribute('data-f')] || 0, c = b.querySelector('.tk-chip-n');
+    var n = counts[b.getAttribute('data-f')] || 0, c = b.querySelector('.tk-chip-n'), lab = TK_LABEL[b.getAttribute('data-f')];
+    if(lab && b.firstChild && b.firstChild.nodeType === 3 && b.firstChild.textContent.trim() !== lab) b.firstChild.textContent = lab + ' ';
     if(!c){ c = document.createElement('span'); c.className = 'tk-chip-n'; b.appendChild(c); }
     c.textContent = n; b.setAttribute('aria-label', b.firstChild.textContent.trim() + ': ' + n + (b.classList.contains('active') ? ', shown' : ', hidden'));
   });
@@ -14116,7 +14303,7 @@ function tkTidyInstall(){
   if(typeof renderStatusFlow === 'function'){ var f0 = renderStatusFlow; renderStatusFlow = function(){ var r = f0.apply(this, arguments); try { tkTidy(false); } catch(e){} return r; }; }
   try { tkChipCounts(); } catch(e){}
 }
-function tkInstall(){ try { tkHoldFlow(); } catch(e){} try { tkTidyInstall(); } catch(e){} try { tkBuildBar(); } catch(e){ console.warn('tkBuildBar', e); } try { tkBuildEditor(); } catch(e){ console.warn('tkBuildEditor', e); } try { tkBuildAction(); } catch(e){ console.warn('tkBuildAction', e); } }
+function tkInstall(){ try { if(typeof ptStyle === 'function') ptStyle(); } catch(e){} try { tkHoldFlow(); } catch(e){} try { tkTidyInstall(); } catch(e){} try { tkBuildBar(); } catch(e){ console.warn('tkBuildBar', e); } try { tkBuildEditor(); } catch(e){ console.warn('tkBuildEditor', e); } try { tkBuildAction(); } catch(e){ console.warn('tkBuildAction', e); } }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tkInstall); else tkInstall();
 
 // ═══ Usage — is the report page being used? ═════════════════════════════════════════════════════
@@ -14384,6 +14571,142 @@ function usInstall(){
   usApplyAccess();
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', usInstall); else usInstall();
+
+// ═══ Reports (rp.js) ═════════════════════════════════════════════════════════════════════════════
+// A "Reports" entry in the main app. The first report is the weekly status report: where every open
+// ticket stands, what it is waiting for and what moved in the period — previewed here exactly as it
+// will be emailed, then sent to the people ticked (the managing agent's people and the trustees).
+// The report itself is written by the server from the tickets (functions/status-report.js), so the
+// preview and the email are the same thing. Styles are in rp.css.
+var RP = { loading:false, err:'', data:null, period:'7', quiet:true, actions:false, note:'', to:null, ask:false, busy:false, msg:null, nav:false, seq:0 };
+function rpEl(id){ return document.getElementById(id); }
+function rpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function rpRole(){ return (typeof _currentRole !== 'undefined') ? _currentRole : ''; }
+function rpCan(){ var r = rpRole(); return r === 'admin' || r === 'trustee' || r === 'management'; }
+function rpCanSend(){ var r = rpRole(); return r === 'admin' || r === 'trustee'; }
+function rpDay(ts){ try { return new Date(ts).toLocaleDateString('en-ZA', { day:'numeric', month:'short', year:'numeric' }); } catch(e){ return ''; } }
+function rpList(a){ return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : (a[0] || ''); }
+function rpReq(action){
+  var b = { prefix:(typeof schemePrefix === 'function') ? schemePrefix() : '', action:action, quiet:RP.quiet, actions:RP.actions, note:RP.note, token:(typeof getSessionToken === 'function' && getSessionToken()) || '' };
+  if(RP.period === 'last' && RP.data && RP.data.last && RP.data.last.ts) b.since = RP.data.last.ts; else b.days = Number(RP.period) || 7;
+  if(action === 'send') b.to = RP.to || [];
+  return b;
+}
+async function rpCall(action){
+  var r = await fetch('/api/status-report', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(rpReq(action)) });
+  var j = null; try { j = await r.json(); } catch(e){}
+  if(!r.ok || !j || !j.ok) throw new Error((j && (j.error || j.message)) || ('The report could not be loaded (status ' + r.status + ').'));
+  return j;
+}
+async function rpLoad(){
+  var seq = ++RP.seq; RP.loading = true; RP.err = ''; rpRender();
+  try {
+    var j = await rpCall('preview'); if(seq !== RP.seq) return;
+    RP.data = j;
+    var keys = (j.people || []).map(function(p){ return p.key; });
+    if(RP.to == null){ var saved = null; try { saved = JSON.parse(localStorage.getItem('pm_rp_to') || 'null'); } catch(e){} RP.to = Array.isArray(saved) && saved.some(function(k){ return keys.indexOf(k) >= 0; }) ? saved : (j.people || []).filter(function(p){ return !p.esc; }).map(function(p){ return p.key; }); }      // senior (escalation) people are listed but not ticked to start with
+    RP.to = RP.to.filter(function(k){ return keys.indexOf(k) >= 0; });
+    if(RP.period === 'last' && !(j.last && j.last.ts)) RP.period = '7';
+  } catch(e){ if(seq !== RP.seq) return; RP.err = String((e && e.message) || e); }
+  RP.loading = false; rpRender();
+}
+function rpSet(k, v){ if(RP.busy) return; RP[k] = v; RP.ask = false; RP.msg = null; rpLoad(); }
+function rpNote(v){ RP.note = String(v || '').slice(0, 1500); clearTimeout(RP.noteT); RP.noteT = setTimeout(function(){ RP.ask = false; rpLoad(); }, 700); }
+function rpTick(key, on){ if(RP.busy) return; var l = (RP.to || []).slice(), at = l.indexOf(key); if(on && at < 0) l.push(key); if(!on && at >= 0) l.splice(at, 1); RP.to = l; RP.ask = false; try { localStorage.setItem('pm_rp_to', JSON.stringify(l)); } catch(e){} rpFoot(); }
+function rpNames(){ var p = (RP.data && RP.data.people) || []; return p.filter(function(x){ return (RP.to || []).indexOf(x.key) >= 0; }).map(function(x){ return x.name; }); }
+function rpAsk(){ if(RP.busy || !rpCanSend()) return; if(!rpNames().length){ RP.msg = { kind:'err', text:'Tick at least one person to send the report to.' }; rpFoot(); return; } RP.msg = null; RP.ask = true; rpFoot(); var y = rpEl('rp-yes'); if(y) y.focus(); }
+function rpCancel(){ if(RP.busy) return; RP.ask = false; rpFoot(); }
+async function rpSend(){
+  if(RP.busy || !rpCanSend()) return; RP.busy = true; rpFoot();
+  try {
+    clearTimeout(RP.noteT);
+    var j = await rpCall('send');
+    RP.msg = { kind:'ok', text:'Sent to ' + rpList(j.to || []) + '.' }; if(RP.data) RP.data.last = j.last || RP.data.last;
+  } catch(e){ RP.msg = { kind:'err', text:String((e && e.message) || e) }; }
+  RP.busy = false; RP.ask = false; rpRender();
+}
+async function rpCopy(){
+  var text = (RP.data && RP.data.text) || ''; if(!text) return; var ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch(e){ try { var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch(e2){} }
+  RP.msg = ok ? { kind:'ok', text:'Copied as text — paste it into WhatsApp or an email.' } : { kind:'err', text:'Could not copy on this device. Select the text in the preview instead.' }; rpFoot();
+}
+function rpPrint(){
+  var html = (RP.data && RP.data.html) || ''; if(!html) return;
+  var old = rpEl('rp-print'); if(old) old.remove();
+  var f = document.createElement('iframe'); f.id = 'rp-print'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><title>' + rpEsc((RP.data && RP.data.subject) || 'Status report') + '</title></head><body style="margin:0">' + html + '</body></html>';
+  f.onload = function(){ try { f.contentWindow.focus(); f.contentWindow.print(); } catch(e){ RP.msg = { kind:'err', text:'Printing is not available here.' }; rpFoot(); } };
+  document.body.appendChild(f);
+}
+function rpPeopleHtml(){
+  var p = (RP.data && RP.data.people) || [], can = rpCanSend();
+  if(!p.length) return '<div class="rp-hint">Nobody to send to yet. Add the managing agent’s people under Settings, and give trustees an email address under Users.</div>';
+  var grp = function(g, title){ var l = p.filter(function(x){ return x.group === g; }); if(!l.length) return '';
+    return '<fieldset class="rp-grp"><legend>' + title + '</legend>' + l.map(function(x){ var on = (RP.to || []).indexOf(x.key) >= 0;
+      return '<label class="rp-who"><input type="checkbox" data-key="' + rpEsc(x.key) + '"' + (on ? ' checked' : '') + (can ? '' : ' disabled') + ' onchange="rpTick(this.getAttribute(\'data-key\'), this.checked)"><span><b>' + rpEsc(x.name) + '</b>' + (x.role ? '<i>' + rpEsc(x.role) + '</i>' : '') + '</span></label>'; }).join('') + '</fieldset>'; };
+  return grp('agent', 'Managing agent') + grp('trustee', 'Trustees');
+}
+// The send row is redrawn on its own, so ticking a name does not rebuild (and scroll) the preview.
+function rpFoot(){
+  var el = rpEl('rp-foot'); if(!el) return; var names = rpNames(), n = names.length, h = '';
+  if(RP.msg) h += '<div class="rp-msg ' + (RP.msg.kind === 'err' ? 'err' : 'ok') + '" role="status" aria-live="polite">' + rpEsc(RP.msg.text) + '</div>';
+  if(RP.ask) h += '<div class="rp-ask"><div>Send this report to <b>' + rpEsc(rpList(names)) + '</b>? The body corporate inbox is copied.</div><div class="rp-acts"><button type="button" id="rp-yes" class="rp-btn pri" onclick="rpSend()"' + (RP.busy ? ' disabled' : '') + '>' + (RP.busy ? 'Sending…' : 'Yes, send it') + '</button><button type="button" class="rp-btn" onclick="rpCancel()"' + (RP.busy ? ' disabled' : '') + '>Cancel</button></div></div>';
+  else h += '<div class="rp-acts">' + (rpCanSend() ? '<button type="button" id="rp-send" class="rp-btn pri" onclick="rpAsk()"' + (!RP.data || RP.loading ? ' disabled' : '') + '>✉ Send the report' + (n ? ' to ' + n + (n === 1 ? ' person' : ' people') : '') + '</button>' : '<div class="rp-hint" style="flex:1 1 100%">You can read the report here. A trustee or an admin sends it.</div>')
+    + '<button type="button" class="rp-btn" onclick="rpCopy()"' + (!RP.data ? ' disabled' : '') + '>Copy as text</button><button type="button" class="rp-btn" onclick="rpPrint()"' + (!RP.data ? ' disabled' : '') + '>Print</button></div>';
+  el.innerHTML = h;
+}
+function rpRender(){
+  var body = rpEl('rp-body'); if(!body) return;
+  var d = RP.data, last = d && d.last && d.last.ts ? d.last : null, keepNote = rpEl('rp-note'), focusNote = keepNote && document.activeElement === keepNote, caret = focusNote ? keepNote.selectionStart : 0;
+  var opt = function(v, t){ return '<option value="' + v + '"' + (RP.period === v ? ' selected' : '') + '>' + t + '</option>'; };
+  var h = '<div class="rp-card"><h2 class="rp-h">Weekly status report</h2><p class="rp-lead">Where every open ticket stands, what it is waiting for, and what moved — for the managing agent and the trustees.</p>'
+    + '<div class="rp-ctl"><label class="rp-f"><span>Period</span><select id="rp-period" onchange="rpSet(\'period\', this.value)">' + opt('7', 'The last 7 days') + opt('14', 'The last 14 days') + opt('30', 'The last 30 days') + (last ? opt('last', 'Since the last report (' + rpEsc(rpDay(last.ts)) + ')') : '') + '</select></label>'
+    + '<label class="rp-chk"><input type="checkbox" id="rp-quiet"' + (RP.quiet ? ' checked' : '') + ' onchange="rpSet(\'quiet\', this.checked)"><span>Include tickets with no movement</span></label>'
+    + '<label class="rp-chk"><input type="checkbox" id="rp-actions"' + (RP.actions ? ' checked' : '') + ' onchange="rpSet(\'actions\', this.checked)"><span>Include action items</span></label></div>'
+    + '<div class="rp-last">' + (last ? 'Last sent <b>' + rpEsc(rpDay(last.ts)) + '</b>' + (last.by ? ' by ' + rpEsc(last.by) : '') + (last.to && last.to.length ? ' to ' + rpEsc(rpList(last.to)) : '') + '.' : (d ? 'Not sent yet.' : '')) + '</div>'
+    + '<label class="rp-f rp-notef"><span>A note at the top <i>(optional)</i></span><textarea id="rp-note" rows="2" maxlength="1500" placeholder="e.g. Cheryl, please chase the gate motor quote this week." oninput="rpNote(this.value)">' + rpEsc(RP.note) + '</textarea></label></div>';
+  h += '<div class="rp-sec"><span>Preview</span>' + (d ? '<span class="rp-sum">' + rpEsc(d.summary || '') + '</span>' : '') + '</div>';
+  if(RP.err) h += '<div class="rp-msg err" role="alert">' + rpEsc(RP.err) + ' <button type="button" class="rp-link" onclick="rpLoad()">Try again</button></div>';
+  else if(!d) h += '<div class="rp-paper rp-wait">Working out the report…</div>';
+  else h += '<div class="rp-paper' + (RP.loading ? ' rp-dim' : '') + '" id="rp-paper" aria-busy="' + RP.loading + '"><div class="rp-subj"><span>Subject</span> ' + rpEsc(d.subject) + '</div>' + d.html + '</div>';      // d.html is written and escaped by the server
+  if(d) h += '<div class="rp-card"><h3 class="rp-h3">Send to</h3>' + rpPeopleHtml() + '<div id="rp-foot"></div></div>';
+  body.innerHTML = h; rpFoot();
+  if(focusNote){ var n2 = rpEl('rp-note'); if(n2){ n2.focus(); try { n2.setSelectionRange(caret, caret); } catch(e){} } }
+  var sub = rpEl('rp-sub'); if(sub) sub.textContent = (typeof currentSchemeName === 'function') ? currentSchemeName() : '';
+}
+async function openReports(){
+  if(!rpCan()){ if(typeof blToast === 'function') blToast('Reports are for trustees, the admin and the managing agent.', 'err'); return; }
+  var m = rpEl('rp-modal'); if(!m) return;
+  m.style.display = 'flex'; document.body.style.overflow = 'hidden';
+  if(!RP.nav && typeof blNavPush === 'function'){ RP.nav = true; blNavPush(function(){ RP.nav = false; closeReports(true); }); }
+  RP.msg = null; RP.ask = false; rpRender(); await rpLoad();
+}
+function closeReports(fromBack){
+  var m = rpEl('rp-modal'); if(m) m.style.display = 'none';
+  if(typeof BL === 'undefined' || !BL.open) document.body.style.overflow = '';
+  if(RP.nav && fromBack !== true){ RP.nav = false; if(typeof blNavPop === 'function') blNavPop(); }
+}
+function rpApplyAccess(){ var t = rpEl('rp-tab'); if(t) t.style.display = rpCan() ? 'inline-flex' : 'none'; }
+function rpInstall(){
+  if(RP.installed) return; RP.installed = true;
+  if(typeof _PUBLIC_MODE !== 'undefined' && _PUBLIC_MODE) return;      // the report page: nothing of the trustees' screens is needed
+  var nav = document.querySelector('.tabs');
+  if(nav && !nav.querySelector('[data-tab="reports"]')){
+    var b = document.createElement('button'); b.className = 'tab'; b.id = 'rp-tab'; b.setAttribute('data-tab', 'reports'); b.textContent = 'Reports'; b.style.display = 'none';
+    b.addEventListener('click', function(){ openReports(); });
+    var after = nav.querySelector('[data-tab="tickets"]');
+    if(after && after.nextSibling) nav.insertBefore(b, after.nextSibling); else nav.appendChild(b);
+    if(typeof NAV_MENU_META !== 'undefined') NAV_MENU_META.reports = { label:'Reports', icon:'📑' };
+  }
+  if(!rpEl('rp-modal')){
+    var m = document.createElement('div'); m.id = 'rp-modal'; m.setAttribute('onclick', 'if(event.target===this)closeReports()');
+    m.innerHTML = '<div class="bl-sheet" role="dialog" aria-modal="true" aria-label="Reports"><div class="bl-sh"><button class="bl-back" aria-label="Close" onclick="closeReports()">←</button><div class="bl-sh-t"><b>📑 Reports</b><span id="rp-sub"></span></div></div><div class="bl-body" id="rp-body"></div></div>';
+    document.body.appendChild(m);
+  }
+  if(typeof applyBillingAccess === 'function'){ var o = applyBillingAccess; applyBillingAccess = function(){ var r = o.apply(this, arguments); try { rpApplyAccess(); } catch(e){} return r; }; }
+  rpApplyAccess();
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rpInstall); else rpInstall();
 
 </script>
 
@@ -29426,7 +29749,7 @@ async function submitPublicReport(){
               phone: phone,
               category: window._pubCategory || 'Other',
               urgent: !!window._ptUrgentNow, notify: (window._ptFlow || {}).notify || '', anonymous: !!(window._ptFlow && window._ptFlow.anon),
-              agentPeople: (window._ptFlow || {}).people || [], prefix: (typeof schemePrefix === 'function') ? schemePrefix() : '',
+              agentPeople: (window._ptFlow || {}).people || [], session: (typeof getSessionToken === 'function' && getSessionToken()) || '', prefix: (typeof schemePrefix === 'function') ? schemePrefix() : '',
               bcInbox: (typeof currentSchemeNotifyEmail==='function') ? currentSchemeNotifyEmail() : '',
               attachments: notifyAtt
             })
@@ -29470,7 +29793,7 @@ async function submitPublicReport(){
           email: email,
           category: window._pubCategory || 'Other',
           urgent: !!window._ptUrgentNow, notify: (window._ptFlow || {}).notify || '', anonymous: !!(window._ptFlow && window._ptFlow.anon),
-          agentPeople: (window._ptFlow || {}).people || [], prefix: (typeof schemePrefix === 'function') ? schemePrefix() : '',
+          agentPeople: (window._ptFlow || {}).people || [], session: (typeof getSessionToken === 'function' && getSessionToken()) || '', prefix: (typeof schemePrefix === 'function') ? schemePrefix() : '',
           bcInbox: (typeof currentSchemeNotifyEmail==='function') ? currentSchemeNotifyEmail() : '',
           attachments: notifyAtt
         })

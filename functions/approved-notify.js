@@ -13,7 +13,7 @@
 
 import { jsonResponse, errorResponse, getConfig, verifySessionJwt } from "./_passkey-shared.js";
 import { sendEmail, emailConfigError, looksLikeEmail, bareAddress } from "./_email-shared.js";
-import { ROUTE_DEFAULT, pickPeople, whoLine } from "./_route-shared.js";
+import { pickPeople, whoLine, routingFor } from "./_route-shared.js";
 
 export const config = { path: "/api/approved-notify" };
 
@@ -64,7 +64,7 @@ export default async function handler(req) {
   if (!t) return errorResponse(404, "No such ticket.");
   const votes = (Array.isArray(t.approvals) ? t.approvals : []).filter((a) => a && a.quoteId === itemId);
   if (String(t.status) !== "work_in_progress" || votes.length < NEED) return errorResponse(409, "That ticket is not approved and in progress, so nothing was sent.");
-  const routed = pickPeople(saved !== undefined && saved !== null ? saved : (prefix ? null : ROUTE_DEFAULT), t.category, b.agentPeople);
+  const routed = pickPeople(routingFor(saved, prefix), t.category, b.agentPeople);
   if (!routed) return jsonResponse(200, { ok: true, sent: false, reason: "Nobody at the managing agent is listed in Settings." });
   const item = await describeItem(cfg, prefix, t, itemId); if (!item) return errorResponse(404, "That item is not on the ticket.");
   const ref = t.ticketNumber != null ? "#" + t.ticketNumber + " " : "", title = clean(t.title, 200), approvers = votes.map((a) => clean(a.trusteeName || "Trustee", 60)).join(", ");

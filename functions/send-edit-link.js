@@ -17,9 +17,9 @@
 //                           Kept server-side so the public form cannot be
 //                           abused to email arbitrary recipients.
 
-import { jsonResponse, errorResponse, getConfig, supaFetch } from "./_passkey-shared.js";
+import { jsonResponse, errorResponse, getConfig, supaFetch, verifySessionJwt } from "./_passkey-shared.js";
 import { sendEmail, emailConfigError } from "./_email-shared.js";
-import { ROUTE_DEFAULT, pickPeople, whoLine } from "./_route-shared.js";
+import { ROUTE_DEFAULT, pickPeople, whoLine, routingFor } from "./_route-shared.js";
 
 export const config = { path: "/api/send-edit-link" };
 
@@ -266,6 +266,11 @@ export default async function handler(req) {
   // Which people at the managing agent get it (Settings → "agent_routing"). Only for ordinary
   // reports where the resident chose to email the agent; null = no routing, behave as before.
   let routed = null;
+  // Escalation: the senior people on the list are only added for a signed-in trustee or admin
+  // (body.session is their session token). This one is strict: with no server sessions configured,
+  // or no valid trustee session, the escalation people are simply left off.
+  let mayEscalate = false;
+  try { const c0 = getConfig(); if (c0.jwtSecret) { const s0 = verifySessionJwt(c0, String(body.session || "")); mayEscalate = !!s0 && ["trustee", "admin"].includes(String(s0.role || "")); } } catch (e) { mayEscalate = false; }
   const wantsAgent = (notify === "agent" || notify === "both") && !isMeterReading;
   const routePrefix = /^([\w-]{1,40}:)?$/.test(String(body.prefix || "")) ? String(body.prefix || "") : "";
   try {
@@ -307,16 +312,16 @@ export default async function handler(req) {
         const srows = await sr.json();
         const saved = Array.isArray(srows) && srows[0] ? srows[0].value : undefined;
         // Nothing saved yet: Park Manor's own scheme uses the standard list; another scheme has no routing until it saves one.
-        routed = pickPeople(saved !== undefined && saved !== null ? saved : (routePrefix ? null : ROUTE_DEFAULT), category, body.agentPeople);
+        routed = pickPeople(routingFor(saved, routePrefix), category, body.agentPeople, { escalate: mayEscalate });
       } catch (e) {
         console.warn("send-edit-link: could not read agent routing:", e.message);
-        routed = routePrefix ? null : pickPeople(ROUTE_DEFAULT, category, body.agentPeople);
+        routed = routePrefix ? null : pickPeople(ROUTE_DEFAULT, category, body.agentPeople, { escalate: mayEscalate });
       }
     }
   } catch (e) {
     console.warn("send-edit-link: could not read management users:", e.message);
     // Still send it to the right people if the database could not be read at all (Park Manor's own scheme only).
-    if (!routed && wantsAgent && !routePrefix) routed = pickPeople(ROUTE_DEFAULT, category, body.agentPeople);
+    if (!routed && wantsAgent && !routePrefix) routed = pickPeople(ROUTE_DEFAULT, category, body.agentPeople, { escalate: mayEscalate });
   }
   (process.env.AGENT_NOTIFY_EMAIL || "")
     .split(",")
@@ -345,13 +350,14 @@ export default async function handler(req) {
   const agentList = Array.from(agentSet);
   const routeCc = routed ? routed.cc.filter((c) => !agentSet.has(c.email)) : [];
   const routeWho = routed ? whoLine(routed.to) : "";
+  const routeEsc = routed && routed.esc && routed.esc.length ? whoLine(routed.esc) : "";
   const routeCopied = routeCc.map((c) => c.name).join(", ");
   if (agentList.length) {
     const aSubject = isElecReading
       ? `⚡ Electricity meter reading — ${/^Main/.test(unit) ? unit : "Unit " + unit}`
       : isWaterReading
       ? `💧 Water meter reading ${ref}${unit ? ` — Unit ${unit}` : ""}`.trim()
-      : `${urgent ? "🚨 URGENT: " : ""}New Park Manor report ${ref}${title ? ` — ${title}` : ""}`.trim();
+      : `${routeEsc ? "⬆ ESCALATED: " : ""}${urgent ? "🚨 URGENT: " : ""}New Park Manor report ${ref}${title ? ` — ${title}` : ""}`.trim();
     const aLines = [
       isMeterReading ? `${isElecReading ? "An electricity" : "A water"} meter reading was submitted through the Park Manor app.` : urgent ? "URGENT — the resident marked this report as urgent, so it has gone to all trustees and the managing agent." : "A new report was submitted via the Park Manor public report form.",
       "",
@@ -361,6 +367,7 @@ export default async function handler(req) {
       reporter ? `Name:       ${reporter}` : null,
       anonymous ? "Reported anonymously — no name or contact details were given." : null,
       routeWho ? `Sent to:    ${routeWho}${routeCopied ? ` — copied: ${routeCopied}` : ""}` : null,
+      routeEsc ? `Escalated:  by a trustee, to ${routeEsc}` : null,
       phone ? `Phone:      ${phone}` : null,
       looksLikeEmail(to) ? `Email:      ${to}` : null,
       "",
@@ -392,6 +399,7 @@ export default async function handler(req) {
         ${detailRow("Reference", ref)}
         ${detailRow("Category", category === "Admin" ? "Admin and billing" : category)}
         ${detailRow("Sent to", routeWho ? routeWho + (routeCopied ? " — copied: " + routeCopied : "") : "")}
+        ${detailRow("Escalated", routeEsc ? "By a trustee, to " + routeEsc : "")}
         ${detailRow("Unit", unit)}
         ${detailRow("Name", anonymous ? "Anonymous — no contact details given" : reporter)}
         ${detailRow("Phone", phone)}
@@ -436,7 +444,7 @@ export default async function handler(req) {
     id: residentResult && residentResult.id,
     agentNotified: !!(agentResult && agentResult.ok),
     urgent, notify, notified: agentList.length,
-    routed: routed && agentList.length ? { to: routed.to.map((p) => p.name), copied: routeCc.map((c) => c.name), kind: routed.kind, chosenBy: routed.chosenBy } : null,
+    routed: routed && agentList.length ? { to: routed.to.map((p) => p.name), copied: routeCc.map((c) => c.name), escalated: (routed.esc || []).map((p) => p.name), kind: routed.kind, chosenBy: routed.chosenBy } : null,
     residentCopy: !!(copyResult && copyResult.ok),
     residentCopyError: copyResult && !copyResult.ok ? String(copyResult.msg || "failed").slice(0, 200) : "",
   });

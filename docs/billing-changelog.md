@@ -1,5 +1,49 @@
 # Billing changelog
 
+## v2.55 — Who does what at the managing agent, and escalation for trustees
+
+**The people on the report form now say who they are**
+- When someone reports an issue and chooses the managing agent, each person is listed with their **full name, job title and one line on what they handle**, so it is clear who to tick:
+  - **Myolisi Msutu · Bookkeeper** — levy billing and statements, water and electricity charges, arrears and debit orders. *(new on the list; ticked for "Admin & billing")*
+  - **Ruaan Rossouw · Debtors & Creditors Clerk** — payments to suppliers and refunds, general account queries, the water meter readings. *(ticked for "Admin & billing")*
+  - **Cheryl Woollands · Portfolio Administrator** — maintenance and repairs, contractors and quotes, insurance claims. *(ticked for everything else)*
+  - **Tara Kellerman · Portfolio Manager** — the main contact; copied on every report.
+- The emails and the ticket's log now name people the same way, e.g. "Cheryl Woollands (Portfolio Administrator)".
+
+**Escalate — trustees only**
+- A trustee (or admin) who is **signed in on the report page** gets an extra block under the usual people: **⬆ Escalate**, with Jason Smit (Head of Accounts), Alré Vister (General Manager) and Anthony Vianello (Director & Principal), each with a line on when to use them. Nobody is ticked to start with.
+- Ticking one adds them to the report's email. The subject starts with "⬆ ESCALATED:", the email says "Escalated by a trustee, to …", and the ticket's log records it.
+- Residents never see the block or those names on the form. The server only accepts an escalation address together with a valid trustee or admin sign-in; from anyone else it is dropped and the report goes to the usual people. (Without server sign-in configured, escalation is off.)
+- Escalation people are never part of the automatic ticks, cannot be added to the "approved — going ahead" email, and are listed but not ticked on the weekly status report.
+
+**Settings → Who at the managing agent gets a report**
+- Each person now has a **job title** and a **what they handle** line, and a fourth choice of role: **Escalation**.
+- A list saved before this version is brought up to date by itself the first time it is read: Myolisi and the three escalation people are added and titles are filled in. A list of entirely different people, or another scheme's list, is left exactly as saved.
+
+## v2.54 — Tracker in the report page's look, approvals in the tracker, and a weekly status report
+
+**The tracker list now reads like "Current issues logged"** (the report page itself is unchanged)
+- Each ticket is the same card as on the report page: coloured edge, the small line of facts, the title, the **five named steps** (Reported · Obtaining quotes · Awaiting approval · In progress · Done), the expected-by date and the latest update.
+- The latest update says whether **residents see it** or it is **trustees only**.
+- Along the foot of each card: who reported it, files and notes, the **Me too** count from the report page, and **On the report page ↗** — a link that opens the report page on that issue. Tickets residents cannot see say "Hidden from residents"; on-hold ones say they are off the report page.
+- Edge colours match the report page: teal, red for urgent, green for done, purple for awaiting approval, grey for on hold.
+- The filter chips use the report page's words (Reported, Obtaining quotes, Awaiting approval, In progress, Done, On hold, Closed). The ticket editor and the emails keep their existing wording.
+- On a wide screen the cards sit in two or three columns.
+
+**"Awaiting approval" at the top of the tracker**
+- The same purple row and the same cards as on the report page: photos, "More about this ticket", each quote and proposal with its votes, **Approve** and **Decline** (with a reason). A trustee approves in their own name; the third approval moves the ticket to In progress and offers to email the managing agent, exactly as on the report page.
+- Approvals made here are logged without "via the report page".
+- Each card has **Open the ticket** for everything else. An admin sees the list and is pointed to the ticket to record an approval on a trustee's behalf.
+- The row follows the tracker live and is only shown when something is waiting or was recently approved.
+
+**Reports → Weekly status report** (new "Reports" entry in the menu, next to the Tracker)
+- For every open ticket, and every one finished in the period: where it stands and since when, **what it is waiting for** (how many trustee approvals and on which quote, quotes received, the work and its expected date and how late it is, on hold), **what moved** in the period (status changes, approvals, emails to the managing agent, documents) and **what was said** (trustees' notes and residents' updates). A ticket with no movement says when it last moved.
+- Grouped by what it is waiting for: the trustees, quotes, work in progress, not started, on hold, finished. Late and urgent first, then the longest-waiting.
+- Options: the last 7, 14 or 30 days, or since the last report; include tickets with no movement (on); include action items (off); an optional note at the top.
+- **Send to**: tick-boxes for the managing agent's people (from Settings) and the trustees and admins who have an email address. The body corporate inbox is copied and is the reply-to. It asks before sending and records when it was last sent, by whom and to whom.
+- **Copy as text** (for WhatsApp or an email) and **Print**.
+- The preview is the email: the server writes the report from the tickets (`functions/status-report.js`, `_status-report-shared.js`), so it cannot say something the tracker does not. Recipients can only be people on those two saved lists; email addresses are never sent to the browser. A trustee or admin sends; the managing agent login can read it.
+
 ## v2.53 — Share on WhatsApp
 - **On every issue** (report page, opened): a **Share on WhatsApp** button. It opens WhatsApp with a ready-written message — the complex's name, the issue number and title, the status in the page's own words, the expected-by date, the latest update from the trustees, and a link. The person picks the group or chat and sends it; the app posts nothing by itself.
 - **The link opens on that issue.** A shared link ends in `&issue=<number>`; the report page opens the list, opens that issue and brings it into view. If the issue has since been closed and left the list, the page says so and shows the list.
