@@ -26,7 +26,9 @@ export default async function handler(req) {
   let cfg;
   try {
     cfg = getConfig();
-    requireConfig(cfg);
+    // Password sign-in only needs the session secret: it issues the token that
+    // email and attachments check. (Passkeys still need the full passkey setup.)
+    if (!cfg.jwtSecret) throw new Error("Missing required env vars: PASSKEY_JWT_SECRET");
   } catch (e) {
     return errorResponse(500, e.message);
   }
