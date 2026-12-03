@@ -13220,18 +13220,113 @@ function ptDRender(){
   var st = PT.d, list = st.list || ptDDefault();
   if(!list.length){ host.innerHTML = ''; host.style.display = 'none'; return; }
   host.style.display = '';
-  var h = ptRowHtml({ id:'pt-doc-btn', kind:'doc', icon:PT_D.icon, title:ptEsc(PT_D.title), sub:ptEsc(list.slice(0, 2).map(function(e){ return e.title; }).join(' · ')) + (list.length > 2 ? ' and ' + (list.length - 2) + ' more' : ''), open:st.open, controls:'pt-doc-list', onclick:'ptDToggle()' });
+  var h = ptRowHtml({ id:'pt-doc-btn', kind:'doc', icon:PT_D.icon, title:ptEsc(PT_D.title), sub:ptEsc(list.slice(0, 2).map(function(e){ return e.title; }).join(' · ')) + (list.length > 2 ? ' and ' + (list.length - 2) + ' more' : '') + (ptMtCan() ? ' · Meetings' : ''), open:st.open, controls:'pt-doc-list', onclick:'ptDToggle()' });
   if(st.open){
     h += '<div id="pt-doc-list" class="pub-card" style="margin-top:8px"><div style="font:400 12.5px/1.5 var(--sans);color:var(--muted);margin-bottom:4px">' + ptEsc(PT_D.intro) + '</div>'
       + list.map(function(e, i){
           return '<a class="pt-d-row" href="' + ptEsc(e.url) + '" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 0;' + (i ? 'border-top:1px solid var(--border2);' : '') + 'text-decoration:none;font-family:var(--sans);color:var(--text2)">'
             + '<span style="flex:1;min-width:0"><span style="display:block;font:700 15px/1.3 var(--sans);overflow-wrap:anywhere">' + ptEsc(e.title) + '</span>' + (e.note ? '<span style="display:block;font:400 12.5px/1.45 var(--sans);color:var(--muted);overflow-wrap:anywhere">' + ptEsc(e.note) + '</span>' : '') + '</span>'
             + '<span style="flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:99px;background:var(--accent);color:#fff;font:700 14px var(--sans);white-space:nowrap">Open <span aria-hidden="true">↗</span></span></a>';
-        }).join('') + '</div>';
+        }).join('') + ptMtHtml() + '</div>';
   }
   host.innerHTML = h;
 }
 function ptDToggle(){ PT.d.open = !PT.d.open; ptDRender(); }
+
+// ═══ Meetings — under Documents, read live from the "Meetings" folder in Google Drive ═══
+// One entry per meeting folder ("Trustee Meeting PM 20261007"): the transcript and summary open as text
+// in the app; recordings open in Google Drive. Signed-in people only (the report page itself is public):
+// the list comes from /api/meetings, which checks the session token. Nothing is stored in the site.
+PT.mt = { open:false, busy:false, list:null, err:'', at:0 };
+function ptMtCan(){ return !ptPrefix() && typeof _currentRole !== 'undefined' && ['admin', 'trustee', 'management', 'viewer'].indexOf(_currentRole) >= 0 && !!getSessionToken(); }
+async function ptMtApi(body){
+  var r = await fetch('/api/meetings', { method:'POST', headers:pmAuth({ 'Content-Type':'application/json' }), body:JSON.stringify(body) });
+  var j = null; try { j = await r.json(); } catch(e){}
+  if(r.status === 401) throw new Error('Please sign out and sign in again, then try once more.');
+  if(!j) throw new Error('No answer from the server (' + r.status + ').');
+  if(!r.ok || j.ok === false) throw new Error(j.error || ('Failed (' + r.status + ')'));
+  return j;
+}
+function ptMtDate(d){ if(!d) return ''; try { return new Date(d + 'T12:00:00').toLocaleDateString('en-ZA', { day:'numeric', month:'long', year:'numeric' }); } catch(e){ return d; } }
+function ptMtTitle(m){ var t = String(m.name || '').replace(/\s*(20\d\d)[-_ ]?(\d\d)[-_ ]?(\d\d)\s*$/, '').replace(/\bPM\b/, 'Park Manor').trim(); return t || m.name; }
+function ptMtKind(f){
+  var n = String(f.name || ''), m = String(f.mime || '');
+  if(/summary/i.test(n) && (/^text\//.test(m) || /document/.test(m))) return 'summary';
+  if(/^text\//.test(m) || m === 'application/vnd.google-apps.document') return 'transcript';
+  if(/^audio\//.test(m)) return 'audio';
+  if(/^video\//.test(m)) return 'video';
+  return 'file';
+}
+var PT_MT_K = { transcript:{ ic:'📝', label:'Transcript', ord:1 }, summary:{ ic:'🧾', label:'Summary', ord:0 }, audio:{ ic:'🎧', label:'Recording (audio)', ord:2 }, video:{ ic:'🎬', label:'Recording (video)', ord:3 }, file:{ ic:'📎', label:'File', ord:4 } };
+function ptMtSize(b){ return b > 1048576 ? Math.round(b / 1048576) + ' MB' : (b > 1024 ? Math.round(b / 1024) + ' KB' : ''); }
+function ptMtHtml(){
+  if(!ptMtCan()) return '';
+  var st = PT.mt, h = '<div style="border-top:1px solid var(--border2)">'
+    + '<button type="button" id="pt-mt-btn" aria-expanded="' + st.open + '" aria-controls="pt-mt-list" onclick="ptMtToggle()" style="display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer;font-family:var(--sans);color:var(--text2)">'
+    + '<span style="flex:1;min-width:0"><span style="display:block;font:700 15px/1.3 var(--sans)">Meetings</span><span style="display:block;font:400 12.5px/1.45 var(--sans);color:var(--muted)">Trustee and other meetings — transcripts, summaries and recordings, straight from Google Drive. Only people who are signed in see this.</span></span>'
+    + '<span aria-hidden="true" style="flex:none;font-size:16px;color:var(--muted)">' + (st.open ? '▾' : '▸') + '</span></button>';
+  if(st.open){
+    h += '<div id="pt-mt-list" style="padding:0 0 6px">';
+    if(st.busy && !st.list) h += '<div class="bl-hint" style="padding:6px 0">Loading from Google Drive…</div>';
+    else if(st.err) h += '<div class="bl-hint" style="padding:6px 0;color:var(--red,#d9534f)">' + ptEsc(st.err) + '</div><button type="button" class="bl-btn" onclick="ptMtLoad(true)">Try again</button>';
+    else if(st.list && !st.list.meetings.length) h += '<div class="bl-hint" style="padding:6px 0">No meetings in the Drive folder yet.</div>';
+    else if(st.list) h += st.list.meetings.map(function(m){
+        var files = m.files.slice().sort(function(a, b){ return PT_MT_K[ptMtKind(a)].ord - PT_MT_K[ptMtKind(b)].ord; });
+        return '<div class="pt-mt-m" style="padding:10px 12px;margin-top:8px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2)">'
+          + '<div style="font:700 14.5px/1.3 var(--sans);color:var(--text);overflow-wrap:anywhere">' + ptEsc(ptMtTitle(m)) + '</div>'
+          + (m.date ? '<div style="font:400 12px var(--sans);color:var(--muted);margin-top:1px">' + ptEsc(ptMtDate(m.date)) + '</div>' : '')
+          + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
+          + (files.length ? files.map(function(f){
+              var k = ptMtKind(f), K = PT_MT_K[k], css = 'display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:600 13px var(--sans);text-decoration:none;cursor:pointer';
+              var label = '<span aria-hidden="true">' + K.ic + '</span>' + ptEsc(K.label) + (k === 'audio' || k === 'video' ? ' <span style="font-weight:400;color:var(--muted)">' + ptEsc(ptMtSize(f.size)) + ' ↗</span>' : '');
+              if(k === 'transcript' || k === 'summary') return '<button type="button" style="' + css + '" title="' + ptEsc(f.name) + '" onclick="ptMtRead(\'' + ptEsc(f.id) + '\')">' + label + '</button>';
+              return f.url ? '<a href="' + ptEsc(f.url) + '" target="_blank" rel="noopener" style="' + css + '" title="' + ptEsc(f.name) + ' — opens in Google Drive">' + label + '</a>' : '';
+            }).join('') : '<span class="bl-hint">This meeting folder is empty.</span>')
+          + '</div></div>';
+      }).join('');
+    if(st.list) h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font:400 12px var(--sans);color:var(--muted)">'
+      + (st.list.folder ? '<a href="' + ptEsc(st.list.folder) + '" target="_blank" rel="noopener" style="color:var(--accent)">Open the folder in Google Drive ↗</a>' : '')
+      + '<button type="button" onclick="ptMtLoad(true)" style="background:none;border:0;padding:6px 0;color:var(--accent);font:600 12px var(--sans);cursor:pointer">' + (st.busy ? 'Refreshing…' : '↻ Refresh') + '</button>'
+      + '<span>Recordings open in Google Drive, so you need access to the folder there.</span></div>';
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+async function ptMtLoad(fresh){
+  var st = PT.mt; if(st.busy) return;
+  st.busy = true; st.err = ''; ptDRender();
+  try { var j = await ptMtApi({ action:'list', fresh:!!fresh }); st.list = { meetings:j.meetings || [], folder:j.folder || '' }; st.at = Date.now(); }
+  catch(e){ st.err = 'Couldn’t load the meetings: ' + (e.message || e); }
+  st.busy = false; ptDRender();
+}
+function ptMtToggle(){ var st = PT.mt; st.open = !st.open; ptDRender(); if(st.open && (!st.list || Date.now() - st.at > 5 * 60 * 1000)) ptMtLoad(false); }
+async function ptMtRead(id){
+  if(typeof blDialog !== 'function') return;
+  var f = null; (PT.mt.list ? PT.mt.list.meetings : []).forEach(function(m){ m.files.forEach(function(x){ if(x.id === id) f = Object.assign({ meeting:m }, x); }); });
+  var title = f ? ptMtTitle(f.meeting) + ' — ' + PT_MT_K[ptMtKind(f)].label : 'Meeting';
+  blDialog({ title:title, body:'<div class="bl-hint">Loading from Google Drive…</div>', buttons:[{ label:'Close', value:null }] });
+  try {
+    var j = await ptMtApi({ action:'text', id:id });
+    var el = document.getElementById('bl-dlg-body'); if(!el) return;
+    el.innerHTML = '<input type="search" id="pt-mt-find" placeholder="Find a word…" aria-label="Find in this text" oninput="ptMtFind(this.value)" style="width:100%;box-sizing:border-box;padding:9px 10px;margin-bottom:8px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 15px var(--sans)">'
+      + '<div id="pt-mt-text" tabindex="0" style="max-height:62vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--sans);color:var(--text2);padding-right:4px">' + ptEsc(j.text) + '</div>'
+      + (j.cut ? '<div class="bl-hint" style="margin-top:6px">This is long, so only the first part is shown — open it in Google Drive for the rest.</div>' : '')
+      + (j.url ? '<div style="margin-top:8px;font:400 12.5px var(--sans)"><a href="' + ptEsc(j.url) + '" target="_blank" rel="noopener" style="color:var(--accent)">Open in Google Drive ↗</a></div>' : '');
+    PT.mt.text = j.text;
+  } catch(e){
+    var el2 = document.getElementById('bl-dlg-body'); if(el2) el2.innerHTML = '<div class="bl-hint" style="color:var(--red,#d9534f)">Couldn’t open it: ' + ptEsc(e.message || e) + '</div>';
+  }
+}
+// Highlight a word in the open transcript and jump to the first match.
+function ptMtFind(q){
+  var box = document.getElementById('pt-mt-text'); if(!box || PT.mt.text == null) return;
+  q = String(q || '').trim();
+  if(q.length < 2){ box.innerHTML = ptEsc(PT.mt.text); return; }
+  var re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), t = PT.mt.text, out = '', last = 0, m, n = 0;
+  while((m = re.exec(t)) && n < 500){ out += ptEsc(t.slice(last, m.index)) + '<mark' + (n ? '' : ' id="pt-mt-hit"') + '>' + ptEsc(m[0]) + '</mark>'; last = m.index + m[0].length; n++; }
+  box.innerHTML = out + ptEsc(t.slice(last));
+  var hit = document.getElementById('pt-mt-hit'); if(hit) box.scrollTop = hit.offsetTop - box.offsetTop - 40;
+}
 // ── Settings (admin): edit the list ──
 PT.dEdit = null;
 function ptDEditRows(){

@@ -41,6 +41,11 @@
  * Unit 7.jpg" (main meter: "Main Meter.jpg") — into the month's existing dated
  * folder, or a new one named after the day of the first reading that month.
  *
+ * MEETINGS: the same script also lists the "Meetings" folder (see MEETINGS_FOLDER_ID below) so
+ * the report page can show each meeting's transcript and summary, read live from Drive.
+ * After pasting a new version, run pmTest once more — Google asks to approve
+ * Google Docs access too (used only to read transcripts saved as Google Docs).
+ *
  * If you ever change this code, use Deploy ▸ Manage deployments ▸ edit ▸
  * "New version" — the URL stays the same.
  * To stop it: Deploy ▸ Manage deployments ▸ Archive.
@@ -51,7 +56,15 @@ var SECRET       = 'CHANGE-ME-to-a-long-password';
 var ROOT_NAME    = 'Park Manor Water Meter Readings';
 var SIBLING_NAME = 'Park Manor Electricity Meter Readings';   // create ours beside this one
 var MAX_FILES    = 5;
-var VERSION      = 5;            // 5 = newest electricity photo per meter ("last"); 4 = electricity; 3 = names + list/get
+var VERSION      = 6;            // 6 = meetings (list + transcript text); 5 = newest electricity photo per meter ("last"); 4 = electricity; 3 = names + list/get
+// The "Meetings" folder in Drive: one sub-folder per meeting ("Trustee Meeting PM 20261007") holding the
+// recording, the transcript and the summary. The app lists it live and shows the transcripts (read only).
+// The id is the part after /folders/ in the folder's Drive address; if it can't be opened the script
+// looks for a folder called MEETINGS_NAME instead. If this script runs under a different Google account
+// from the one that owns the folder, share the folder with that account (Viewer is enough).
+var MEETINGS_FOLDER_ID = '1aRO0eX6i7XKRfRXF-Rug9zJNvzk86USx';
+var MEETINGS_NAME      = 'Meetings';
+var MAX_TEXT_CHARS     = 600000;   // a transcript longer than this is cut (about 3 hours of talking)
 var ELEC_ROOT_NAME = 'Park Manor Electricity Meter Readings';   // dated folders inside: "15 November 2026" / Unit 7.jpg, Main Meter.jpg
 var PART_CHARS   = 3000000;      // base64 characters per "get" answer (keeps each answer small)
 var MAX_GET_BYTES = 15 * 1024 * 1024;
@@ -65,6 +78,8 @@ function doPost(e) {
     if (body.action === 'list') return out_(list_(body));
     if (body.action === 'get')  return out_(get_(body));
     if (body.action === 'last') return out_(lastElec_(body));
+    if (body.action === 'meetings') return out_(meetings_());
+    if (body.action === 'meeting_text') return out_(meetingText_(body));
     lock.waitLock(20000);                        // one upload at a time so names never clash
     var isElec = body.kind === 'electricity';
     var monthName = clean_(body.month, 40) || 'Unsorted';
@@ -204,10 +219,58 @@ function listElec_(body) {
   return { ok: true, v: VERSION, listed: true, folder: fs.length ? fs[0].f.getUrl() : '', files: out };
 }
 
+// ── Meetings ───────────────────────────────────────────────────────────────
+function meetingsRoot_() {
+  try { var f = DriveApp.getFolderById(MEETINGS_FOLDER_ID); if (f && !f.isTrashed()) return f; } catch (e) {}
+  var it = DriveApp.getFoldersByName(MEETINGS_NAME);
+  while (it.hasNext()) { var x = it.next(); if (!x.isTrashed()) return x; }
+  return null;
+}
+function fileInfo_(x) {
+  return { id: x.getId(), name: x.getName(), mime: String(x.getMimeType() || ''), size: x.getSize(), url: x.getUrl(), modified: x.getLastUpdated().getTime() };
+}
+// Every meeting folder with its files, plus any file sitting loose in the Meetings folder.
+function meetings_() {
+  var root = meetingsRoot_();
+  if (!root) return { ok: true, v: VERSION, meetings: [], error: 'Meetings folder not found' };
+  var out = [], loose = [], fs = root.getFolders();
+  while (fs.hasNext() && out.length < 200) {
+    var f = fs.next(); if (f.isTrashed()) continue;
+    var files = [], it = f.getFiles();
+    while (it.hasNext() && files.length < 50) { var x = it.next(); if (!x.isTrashed()) files.push(fileInfo_(x)); }
+    out.push({ id: f.getId(), name: f.getName(), url: f.getUrl(), created: f.getDateCreated().getTime(), files: files });
+  }
+  var lf = root.getFiles();
+  while (lf.hasNext() && loose.length < 100) { var y = lf.next(); if (!y.isTrashed()) loose.push(fileInfo_(y)); }
+  return { ok: true, v: VERSION, meetingsListed: true, folder: root.getUrl(), meetings: out, loose: loose };
+}
+function inMeetings_(file) {
+  var root = meetingsRoot_(); if (!root) return false;
+  var id = root.getId(), ps = file.getParents();
+  while (ps.hasNext()) {
+    var p = ps.next(); if (p.getId() === id) return true;
+    var gp = p.getParents(); while (gp.hasNext()) { if (gp.next().getId() === id) return true; }
+  }
+  return false;
+}
+// The words of one transcript or summary (a .txt file or a Google Doc) inside the Meetings folder.
+function meetingText_(body) {
+  var file;
+  try { file = DriveApp.getFileById(String(body.id || '')); } catch (e) { return { ok: false, error: 'file not found' }; }
+  if (file.isTrashed() || !inMeetings_(file)) return { ok: false, error: 'file is not in the Meetings folder' };
+  var mime = String(file.getMimeType() || ''), text;
+  if (mime === 'application/vnd.google-apps.document') text = DocumentApp.openById(file.getId()).getBody().getText();
+  else if (/^text\//i.test(mime) || /\.(txt|md|vtt|srt)$/i.test(file.getName())) text = file.getBlob().getDataAsString('UTF-8');
+  else return { ok: false, error: 'only text files and Google Docs can be shown' };
+  var cut = text.length > MAX_TEXT_CHARS;
+  return { ok: true, v: VERSION, gotText: true, id: file.getId(), name: file.getName(), url: file.getUrl(), cut: cut, text: cut ? text.slice(0, MAX_TEXT_CHARS) : text };
+}
+
 // Run once from the editor: authorises Drive access and creates the folder.
 function pmTest() {
   var root = getRoot_();
   Logger.log('Folder ready: ' + root.getUrl());
+  var m = meetingsRoot_(); Logger.log(m ? 'Meetings folder: ' + m.getUrl() : '⚠ Meetings folder not found — check MEETINGS_FOLDER_ID');
   if (SECRET.indexOf('CHANGE-ME') === 0) Logger.log('⚠ Remember to change SECRET at the top of the script.');
 }
 
