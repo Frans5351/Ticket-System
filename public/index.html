@@ -13238,7 +13238,7 @@ function ptDToggle(){ PT.d.open = !PT.d.open; ptDRender(); }
 // in the app; recordings open in Google Drive. Signed-in people only (the report page itself is public):
 // the list comes from /api/meetings, which checks the session token. Nothing is stored in the site.
 PT.mt = { open:false, busy:false, list:null, err:'', at:0 };
-function ptMtCan(){ return !ptPrefix() && typeof _currentRole !== 'undefined' && ['admin', 'trustee', 'management', 'viewer'].indexOf(_currentRole) >= 0 && !!getSessionToken(); }
+function ptMtCan(){ return !ptPrefix() && typeof _currentRole !== 'undefined' && ['admin', 'trustee', 'management', 'viewer'].indexOf(_currentRole) >= 0 ; }      // (no server token yet → /api/meetings answers 401 and the panel says to sign in again)
 async function ptMtApi(body){
   var r = await fetch('/api/meetings', { method:'POST', headers:pmAuth({ 'Content-Type':'application/json' }), body:JSON.stringify(body) });
   var j = null; try { j = await r.json(); } catch(e){}
@@ -14049,6 +14049,7 @@ async function taLogin(){
   TA.loginBusy = false; TA.login = false; TA.loginErr = ''; TA.open = true; TA.list = null;
   taRender(); taLoad(); try { taEl('ta-box').scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
   try { if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
+  try { if(typeof ptDRender === 'function') ptDRender(); } catch(e){}      // Documents gains "Meetings" for a signed-in person
 }
 function taSignOut(){
   try { if(typeof clearLocalSession === 'function') clearLocalSession(); } catch(e){}
@@ -14056,6 +14057,7 @@ function taSignOut(){
   try { _currentUserObj = null; _currentRole = null; _isAdmin = false; } catch(e){}
   TA.open = false; TA.list = null; TA.ask = null; TA.msg = null; taRender();
   try { if(typeof PT !== 'undefined' && PT.flow) PT.flow.people = null; if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
+  try { if(typeof PT !== 'undefined' && PT.mt){ PT.mt.open = false; PT.mt.list = null; } if(typeof ptDRender === 'function') ptDRender(); } catch(e){}
 }
 // The newest copy of the ticket, so two trustees approving close together do not overwrite each other.
 async function taFresh(id){
