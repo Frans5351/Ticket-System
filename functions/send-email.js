@@ -11,7 +11,7 @@
 //
 // The client never sees the API key — it's read server-side from the env.
 
-import { jsonResponse, errorResponse } from "./_passkey-shared.js";
+import { jsonResponse, errorResponse, requireSession, STAFF_ROLES } from "./_passkey-shared.js";
 import { sendEmail, emailConfigError, looksLikeEmail as looksLikeEmailShared, bareAddress as bareAddressShared } from "./_email-shared.js";
 
 export const config = { path: "/api/send-email" };
@@ -31,6 +31,11 @@ function bareAddress(from) {
 
 export default async function handler(req) {
   if (req.method !== "POST") return errorResponse(405, "Method not allowed");
+
+  // Only a signed-in trustee, admin, management or viewer login may send.
+  // Without this, anyone could send any email as Park Manor.
+  const auth = requireSession(req, STAFF_ROLES);
+  if (auth.error) return auth.error;
 
   const cfgErr = emailConfigError();
   if (cfgErr) return errorResponse(500, cfgErr);

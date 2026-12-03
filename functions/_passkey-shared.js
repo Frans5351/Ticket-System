@@ -104,6 +104,40 @@ export function verifySessionJwt(cfg, token) {
   return payload;
 }
 
+// ── Who is calling? ──────────────────────────────────────────────────────
+// The app keeps the session token from /api/passkey/password-login (or a
+// passkey sign-in) and sends it as "Authorization: Bearer <token>" (or the
+// older "X-PM-Session" header). Functions that act for a signed-in person use
+// these helpers so they cannot be called by anyone on the internet.
+export const STAFF_ROLES = ["admin", "trustee", "management", "viewer"];
+
+export function sessionFromRequest(req, cfg) {
+  cfg = cfg || getConfig();
+  if (!cfg.jwtSecret) return null;
+  const auth = (req.headers.get("authorization") || "").trim();
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  const token = m ? m[1].trim() : (req.headers.get("x-pm-session") || "").trim();
+  if (!token) return null;
+  try { return verifySessionJwt(cfg, token); } catch (_) { return null; }
+}
+
+// Returns { session } for a signed-in person with one of the given roles,
+// or { error: Response } to send straight back.
+export function requireSession(req, roles) {
+  const cfg = getConfig();
+  if (!cfg.jwtSecret) {
+    return { error: errorResponse(500, "Server sign-in isn't configured (PASSKEY_JWT_SECRET is missing in Netlify environment variables).") };
+  }
+  const session = sessionFromRequest(req, cfg);
+  if (!session) {
+    return { error: errorResponse(401, "Please sign out and sign in again, then try once more.") };
+  }
+  if (roles && !roles.includes(session.role)) {
+    return { error: errorResponse(403, "Your login is not allowed to do this.") };
+  }
+  return { session };
+}
+
 // ── Misc ─────────────────────────────────────────────────────────────────
 export function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {

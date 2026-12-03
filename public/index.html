@@ -2239,7 +2239,7 @@ async function uploadToNetlify(txKey, file){
   var formData = new FormData();
   formData.append('txKey', txKey);
   formData.append('file', file);
-  var r = await fetch('/api/attachments/upload', {method:'POST', body:formData});
+  var r = await fetch('/api/attachments/upload', {method:'POST', headers:pmAuth({}), body:formData});
   if(!r.ok) throw new Error('Upload failed: '+r.status);
   var json = await r.json();
   if(!ATTACHMENTS[txKey]) ATTACHMENTS[txKey]=[];
@@ -2284,7 +2284,7 @@ async function removeAttachment(txKey, idx){
     try {
       var r = await fetch('/api/attachments/delete',{
         method:'POST',
-        headers:{'Content-Type':'application/json'},
+        headers:pmAuth({'Content-Type':'application/json'}),
         body:JSON.stringify({txKey:txKey, filename:att.filename})
       });
       if(!r.ok) console.warn('Server delete failed:', r.status);
@@ -9770,7 +9770,7 @@ async function blCreditNoteUi(uid, id){
 async function _emailDocs(u, o){
   var cc = (BL_SETTINGS.invoice.cc || '').trim() || ((typeof currentSchemeNotifyEmail === 'function') ? currentSchemeNotifyEmail() : '');
   try {
-    var res = await fetch('/api/send-email', { method:'POST', headers:{ 'Content-Type':'application/json' },
+    var res = await fetch('/api/send-email', { method:'POST', headers:pmAuth({ 'Content-Type':'application/json' }),
       body:JSON.stringify({ to:u.ownerEmail, cc:cc || undefined, subject:o.subject, text:o.text, html:o.html || undefined, fromName:BL_SETTINGS.scheme.name, replyTo:BL_SETTINGS.scheme.email || undefined, attachments:o.attachments || [] }) });
     var data = {}; try { data = await res.json(); } catch(e){}
     if(res.ok && data.ok) return { ok:true };
@@ -15377,7 +15377,7 @@ async function _emailInvoiceDocs(u, inv, invPdf, stmtPdf, outstanding){
   var bcInbox = (typeof currentSchemeNotifyEmail==='function') ? currentSchemeNotifyEmail() : '';
   try {
     var res = await fetch('/api/send-email', {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:pmAuth({'Content-Type':'application/json'}),
       body: JSON.stringify({
         to: u.ownerEmail,
         cc: bcInbox || undefined,
@@ -16254,9 +16254,9 @@ async function _emailInvoiceDocs(u, inv, invPdf, stmtPdf, outstanding){
 // ══════════════════════════════════════════════════════════════════════════
 // AUTH (passwords + WebAuthn passkeys + session JWT)
 // ══════════════════════════════════════════════════════════════════════════
-// Hard-coded admin password remains as a break-glass option independent of
-// the users table.
-var ADMIN_USER='admin', ADMIN_PASS='admin';
+// The old built-in admin login (a fixed password in this file, readable by
+// anyone who viewed the page source) has been removed. Admins sign in with
+// their own user account, which has role "admin".
 var _isAdmin=false;
 
 // ── Password hashing ──────────────────────────────────────────────────────
@@ -16308,6 +16308,9 @@ var LOCAL_SESSION_TTL_SEC = 60 * 60 * 24 * 90;
 
 // ── localStorage helpers ─────────────────────────────────────────────────
 function getSessionToken(){ try { return localStorage.getItem(SESSION_TOKEN_KEY); } catch(e){ return null; } }
+// Adds the signed-in person's session token to a request's headers, so the
+// server functions (email, attachments) know who is asking.
+function pmAuth(h){ h = h || {}; try { var t = getSessionToken(); if(t) h['Authorization'] = 'Bearer ' + t; } catch(e){} return h; }
 function setSessionToken(tok){ try { tok ? safeLocalSet(SESSION_TOKEN_KEY, tok) : localStorage.removeItem(SESSION_TOKEN_KEY); } catch(e){} }
 
 // Evict bulky cache entries to free quota. Returns number of bytes freed.
@@ -16775,14 +16778,6 @@ async function doLogin(){
   err.textContent = '';
   if(!u||!p){ err.textContent='Please enter username and password.'; return; }
 
-  // Hard-coded admin password remains as a fallback. No session JWT for this
-  // case, since there's no server-side user record — passkey enrolment won't
-  // work for the built-in admin until they're added as a real user.
-  if(u===ADMIN_USER && p===ADMIN_PASS){
-    postLoginUiSetup({id:'__admin__', username:'admin', name:'Admin', role:'admin', tabs:[]});
-    closeLoginModal();
-    return;
-  }
 
   // ── Local check first (preserves the pre-passkey behaviour). ───────────
   // Match by username, then verify the password against the stored value
@@ -17039,9 +17034,10 @@ function tryRestoreSession(){
       role: local.role || 'viewer',
       tabs: []
     };
-    // Hard-coded admin uses id '__admin__' and isn't in USERS — synthesise.
+    // The old built-in admin no longer exists: a saved session for it is not restored.
     if(local.userId === '__admin__'){
-      userObj = {id:'__admin__', username:'admin', name:'Admin', role:'admin', tabs:[]};
+      try { clearLocalSession(); } catch(e){}
+      return false;
     }
     postLoginUiSetup(userObj, {skipPersist: true}); // already persisted
     return true;
@@ -19203,7 +19199,7 @@ async function tktEmailSupplier(supId, btnEl){
   try {
     var res = await fetch('/api/send-email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: pmAuth({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         to: sup.email,
         subject: subject,
@@ -22627,7 +22623,7 @@ async function _emailResidentProposalAccepted(t, c){
   ].join('\n');
   try {
     var res = await fetch('/api/send-email', {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:pmAuth({'Content-Type':'application/json'}),
       body: JSON.stringify({
         to: c.proposerEmail,
         cc: bcInbox || undefined,
@@ -26220,7 +26216,7 @@ async function sendLoginDetails(){
     await sbUpsertUser(id, live);
     await saveUsers();
     var r = await fetch('/api/send-credentials', {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:pmAuth({'Content-Type':'application/json'}),
       body: JSON.stringify({ mode:'invite', email: email, username: live.username, password: tmp, name: live.name||'' })
     });
     var data = await r.json().catch(function(){ return {}; });
@@ -28415,13 +28411,6 @@ async function shareDoLogin(){
     return true;
   }
 
-  // Built-in admin fallback (matches doLogin's hard-coded admin path).
-  try{
-    if(typeof ADMIN_USER !== 'undefined' && typeof ADMIN_PASS !== 'undefined' && u === ADMIN_USER && p === ADMIN_PASS){
-      if(establish({ id:'__admin__', username:'admin', name:'Admin', role:'admin' })) shareRenderApprovalSection();
-      return;
-    }
-  }catch(e){}
 
   // Local check when USERS is already loaded (usually not, in share view).
   try{

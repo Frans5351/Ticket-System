@@ -2,6 +2,7 @@
 // Accepts multipart file upload, stores in Netlify Blobs under the txKey namespace
 
 import { getStore } from "@netlify/blobs";
+import { requireSession, STAFF_ROLES } from "./_passkey-shared.js";
 import Busboy from "busboy";
 
 export const config = { path: "/api/attachments/upload" };
@@ -10,6 +11,10 @@ export default async function handler(req, context) {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
+
+  // Only signed-in staff may add or remove files.
+  const auth = requireSession(req, STAFF_ROLES);
+  if (auth.error) return auth.error;
 
   const contentType = req.headers.get("content-type") || "";
   if (!contentType.includes("multipart/form-data")) {
@@ -32,9 +37,19 @@ export default async function handler(req, context) {
       });
     }
 
+    // Only photos, PDFs and common office documents. Anything else (a web
+    // page, a script, an SVG) could run as this site when opened.
+    const ALLOWED = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/plain|text\/csv)$/i;
+    if (!ALLOWED.test(file.mimetype || "")) {
+      return new Response(JSON.stringify({ error: "That type of file can't be attached. Use a photo, PDF or Office document." }), {
+        status: 415,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     // Generate unique filename
     const ext = file.filename.includes(".")
-      ? file.filename.slice(file.filename.lastIndexOf("."))
+      ? file.filename.slice(file.filename.lastIndexOf(".")).replace(/[^.\w]/g, "").slice(0, 10)
       : "";
     const safeTxKey = txKey.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 40);
     const filename = `${safeTxKey}_${Date.now()}${ext}`;
