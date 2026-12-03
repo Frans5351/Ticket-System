@@ -13929,8 +13929,9 @@ function taRender(){
   // not signed in: only the quiet line (and the sign-in box when it is opened)
   if(!s){
     box.style.display = 'none'; box.innerHTML = '';
-    sign.innerHTML = '<button type="button" id="ta-signin-btn" aria-expanded="' + TA.login + '" onclick="taLoginToggle()">Trustee or managing agent? Sign in</button>'
-      + (TA.login ? '<form class="ta-login" id="ta-login" onsubmit="event.preventDefault();taLogin()"><div style="font:400 13px/1.5 var(--sans);color:var(--text2)">For trustees (to approve quotes and proposals) and the managing agent (to see what has been approved). Residents do not need to sign in — everything else on this page works without it.</div>'
+    if(!trk && typeof muSess === 'function' && muSess()){ sign.innerHTML = ''; return; }      // an owner is signed in: "My unit" carries the sign-out
+    sign.innerHTML = '<button type="button" id="ta-signin-btn" aria-expanded="' + TA.login + '" onclick="taLoginToggle()">Owner, trustee or managing agent? Sign in</button>'
+      + (TA.login ? '<form class="ta-login" id="ta-login" onsubmit="event.preventDefault();taLogin()"><div style="font:400 13px/1.5 var(--sans);color:var(--text2)">Owners: see your unit’s meter readings, levy account and issues. Trustees: approve quotes and proposals. Managing agent: see what has been approved. You don’t need to sign in to report an issue or send a reading.</div>'
         + '<label for="ta-user">Username</label><input id="ta-user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">'
         + '<label for="ta-pass">Password</label><input id="ta-pass" type="password" autocomplete="current-password">'
         + '<div class="err" id="ta-login-err" role="alert">' + taEsc(TA.loginErr) + '</div><button type="submit" class="ta-btn pri" style="width:100%"' + (TA.loginBusy ? ' disabled' : '') + '>' + (TA.loginBusy ? 'Signing in…' : 'Sign in') + '</button></form>' : '');
@@ -14085,7 +14086,16 @@ async function taLogin(){
     var mine = false; try { var own = await sbLoadAll('users'); mine = Object.keys(own || {}).some(function(k){ return own[k] && String(own[k].username || '').toLowerCase() === u; }); } catch(e){ mine = false; }
     if(!mine){ try { if(typeof setSessionToken === 'function') setSessionToken(null); } catch(e){} return fail('That login is not for ' + ((typeof ptScheme === 'function') ? ptScheme() : 'this complex') + '.'); }
   }
-  if(!TA_ROLES[user.role]) return fail('That login is not a trustee’s or the managing agent’s, so there is nothing more to see here.');
+  if(!TA_ROLES[user.role]){
+    if(['owner', 'tenant', 'resident'].indexOf(user.role) < 0) return fail('That login has nothing more to see here.');
+    // An owner or tenant: sign in on this device and open "My unit".
+    try { if(typeof setLocalSession === 'function') setLocalSession(user); } catch(e){}
+    try { _currentUserObj = user; _currentRole = user.role; _isAdmin = false; } catch(e){}
+    TA.loginBusy = false; TA.login = false; TA.loginErr = '';
+    if(typeof MU !== 'undefined'){ MU.open = true; MU.units = null; MU.err = ''; }
+    taRender(); try { fnEl('mu-box').scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
+    return;
+  }
   try { if(typeof setLocalSession === 'function') setLocalSession(user); } catch(e){}
   try { _currentUserObj = user; _currentRole = user.role; _isAdmin = (user.role === 'admin'); } catch(e){}
   TA.loginBusy = false; TA.login = false; TA.loginErr = ''; TA.open = true; TA.list = null;
@@ -14097,7 +14107,9 @@ function taSignOut(){
   try { if(typeof clearLocalSession === 'function') clearLocalSession(); } catch(e){}
   try { if(typeof setSessionToken === 'function') setSessionToken(null); } catch(e){}
   try { _currentUserObj = null; _currentRole = null; _isAdmin = false; } catch(e){}
-  TA.open = false; TA.list = null; TA.ask = null; TA.msg = null; taRender();
+  TA.open = false; TA.list = null; TA.ask = null; TA.msg = null;
+  try { if(typeof MU !== 'undefined'){ MU.units = null; MU.user = null; MU.reads = {}; MU.tickets = null; MU.err = ''; } } catch(e){}
+  taRender();
   try { if(typeof PT !== 'undefined' && PT.flow) PT.flow.people = null; if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
   try { if(typeof PT !== 'undefined' && PT.mt){ PT.mt.open = false; PT.mt.list = null; } if(typeof ptDRender === 'function') ptDRender(); } catch(e){}
 }
@@ -15030,6 +15042,201 @@ function fnInstall(){
   var tries = 0, tick = function(){ if(fnMount()){ fnRender(); return; } if(++tries < 30) setTimeout(tick, 300); }; tick();
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fnInstall); else fnInstall();
+
+// ── My unit (report page, signed-in owners) ─────────────────────────────────
+// An owner (or tenant) who signs in on the report page sees their own unit:
+// this month's meter readings, six months of water and electricity use, the
+// levy account (owners only, not tenants) and the issues logged for the unit.
+// The units come from the user's "Units" on the Users page; a garage/store
+// whose houseNo matches one of those units comes along with it.
+// Note: like the rest of the app this is what the page shows, not a database
+// lock — the data stays as open as it is today until Supabase RLS is switched on.
+var MU = { open:true, loading:false, err:'', user:null, units:null, sel:'', view:'', reads:{}, tickets:null, at:0 };
+var MU_TENANT_ROLES = { tenant:1 };
+function muSess(){
+  try { if(typeof _PUBLIC_MODE === 'undefined' || !_PUBLIC_MODE || _PUBLIC_MODE.kind !== 'submit') return null;
+    var s = (typeof getLocalSession === 'function') ? getLocalSession() : null;
+    return (s && s.userId && s.role !== 'supplier' && s.role !== 'guest') ? { id:s.userId, name:s.name || s.username || '', role:s.role } : null; } catch(e){ return null; }
+}
+function muKey(u){ return String(u.section || '').trim(); }
+function muLabel(u){ return blIsGarage(u) ? 'Garage / store ' + fnEsc(u.section) : 'Unit ' + fnEsc(fnDoor(u)); }
+// The billing units that belong to this login.
+function muMine(user, all){
+  var want = (Array.isArray(user && user.units) ? user.units : []).map(function(x){ return wrUnitKey(x); }).filter(Boolean);
+  var email = String((user && user.email) || '').trim().toLowerCase();
+  var list = Object.keys(all || {}).map(function(k){ var u = all[k]; if(u && !u.id) u.id = k; return u; }).filter(function(u){ return u && typeof u === 'object'; });
+  var houses = list.filter(function(u){ return !blIsGarage(u) && want.indexOf(wrUnitKey(fnDoor(u))) >= 0; });
+  if(!houses.length && !want.length && email) houses = list.filter(function(u){ return !blIsGarage(u) && String(u.ownerEmail || '').trim().toLowerCase() === email; });      // no units on the login yet: fall back to the owner's email on the register
+  var doors = houses.map(function(u){ return wrUnitKey(fnDoor(u)); });
+  var stores = list.filter(function(u){ return blIsGarage(u) && (doors.indexOf(wrUnitKey(u.houseNo)) >= 0 || want.indexOf('g' + u.section) >= 0); });
+  return houses.sort(function(a, b){ return Number(a.section) - Number(b.section); }).concat(stores.sort(function(a, b){ return Number(a.section) - Number(b.section); }));
+}
+async function muLoad(){
+  var s = muSess(); if(!s || MU.loading) return;
+  MU.loading = true; MU.err = ''; muRender();
+  try {
+    var users = await sbLoadAll('users'), me = null;
+    Object.keys(users || {}).forEach(function(k){ var x = users[k]; if(x && (x.id === s.id || k === s.id)) me = x; });
+    MU.user = me || { id:s.id, name:s.name, role:s.role, units:[] };
+    var v = await sbGetSetting('units'); if(typeof v === 'string') v = JSON.parse(v);
+    MU.units = muMine(MU.user, (v && typeof v === 'object' && !Array.isArray(v)) ? v : {});
+    if(!MU.units.some(function(u){ return u.id === MU.sel; })) MU.sel = MU.units.length ? MU.units[0].id : '';
+    var houses = MU.units.filter(function(u){ return !blIsGarage(u); });
+    await Promise.all(houses.map(async function(u){ var k = muKey(u); MU.reads[k] = { water:await wrPubFetch(k), elec:await erPubFetch(k) }; }));
+    try { var rows = await sbLoadAll('tickets'); MU.tickets = Object.keys(rows || {}).map(function(k){ var t = rows[k]; if(t && !t.id) t.id = k; return t; }).filter(Boolean); } catch(e){ MU.tickets = []; }
+    MU.at = Date.now();
+  } catch(e){ MU.err = 'Couldn’t load your unit — check your connection and try again.'; }
+  MU.loading = false; muRender();
+}
+function muStyle(){
+  if(fnEl('mu-style')) return; var s = document.createElement('style'); s.id = 'mu-style';
+  s.textContent = '.pt-row.pt-row-mu{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(31,168,152,.28)}.pt-row-mu .pt-st,.pt-row-mu .pt-cv{color:rgba(255,255,255,.92)}.pt-row-mu .pt-ic{background:rgba(255,255,255,.18)}'
+    + '.mu-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.mu-chip{min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--border2);background:var(--surface);color:var(--muted);font:600 13.5px var(--sans);cursor:pointer}.mu-chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}'
+    + '.mu-card{margin:0 0 10px;padding:14px 16px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.05);font-family:var(--sans)}'
+    + '.mu-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}.mu-h b{font:700 15px/1.3 var(--sans);color:var(--text)}.mu-h span{font:400 12px var(--sans);color:var(--muted)}'
+    + '.mu-st{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mu-s{min-width:0;padding:10px 11px;border-radius:12px;border:1.5px solid var(--border2);background:var(--surface2)}.mu-s b{display:block;font:700 13.5px/1.35 var(--sans);color:var(--text)}.mu-s span{display:block;margin-top:2px;font:400 12px/1.4 var(--sans);color:var(--muted)}'
+    + '.mu-s.ok{border-color:rgba(16,168,104,.35);background:rgba(16,168,104,.07)}.mu-s.late{border-color:rgba(217,164,65,.55);background:rgba(217,164,65,.1)}'
+    + '.mu-go{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:none;background:var(--accent);color:#fff;font:700 14.5px var(--sans);cursor:pointer;text-decoration:none;box-sizing:border-box}.mu-go.sec{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}'
+    + '.mu-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}.mu-big b{font:800 26px/1.1 var(--sans);color:var(--text)}.mu-big span{font:600 13px var(--sans);color:var(--muted)}'
+    + '.mu-tr{margin:3px 0 6px;font:600 12.5px var(--sans)}.mu-tr.dn{color:var(--green,#10a868)}.mu-tr.up{color:var(--red,#d54a4a)}.mu-tr.eq{color:var(--muted)}'
+    + '.mu-note{font:400 12px/1.5 var(--sans);color:var(--muted)}.mu-empty{padding:10px 4px;font:400 13px/1.6 var(--sans);color:var(--muted);text-align:center}'
+    + '.mu-bal{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mu-bal>div{min-width:0;padding:10px;border-radius:10px;background:var(--surface2)}.mu-bal i{display:block;font:500 10px var(--mono);letter-spacing:.6px;text-transform:uppercase;font-style:normal;color:var(--muted)}.mu-bal b{display:block;margin-top:3px;font:800 18px/1.25 var(--sans);color:var(--text);font-variant-numeric:tabular-nums}.mu-bal b.ok{color:var(--green,#10a868)}.mu-bal b.owe{color:var(--red,#d54a4a)}.mu-bal span{display:block;font:400 11.5px var(--sans);color:var(--muted)}'
+    + '.mu-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border);font:400 13.5px/1.4 var(--sans);color:var(--text)}.mu-row:first-child{border-top:none}.mu-row small{display:block;font:400 12px var(--sans);color:var(--muted)}.mu-row em{flex:none;font-style:normal;font:400 12.5px var(--sans);color:var(--muted);text-align:right}'
+    + '.mu-pill{flex:none;padding:3px 10px;border-radius:99px;font:700 11.5px var(--sans);white-space:nowrap;background:var(--surface2);color:var(--text2)}.mu-pill.p-open,.mu-pill.p-awaiting_quote{background:rgba(217,164,65,.16);color:#a8740f}.mu-pill.p-awaiting_trustee_approval{background:rgba(124,109,242,.14);color:#5b48d8}.mu-pill.p-work_in_progress{background:rgba(59,130,196,.13);color:#2f6fae}.mu-pill.p-done,.mu-pill.p-closed{background:rgba(16,168,104,.12);color:#10845a}'
+    + '.mu-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.mu-card .fn-panel{margin:10px 0 0}';
+  document.head.appendChild(s);
+}
+function muMount(){
+  if(fnEl('mu-box')) return true;
+  var em = fnEl('pt-notices'); if(!em) return false;
+  muStyle(); if(typeof fnStyle === 'function') fnStyle();
+  em.insertAdjacentHTML('afterend', '<div id="mu-box" style="display:none;margin-bottom:10px"></div>');      // right under the notices, above the trustees' row
+  return true;
+}
+function muOrder(){ var mu = fnEl('mu-box'), ta = fnEl('ta-box'); if(mu && ta && ta.parentNode === mu.parentNode && ta.previousElementSibling !== mu && mu.compareDocumentPosition(ta) & Node.DOCUMENT_POSITION_PRECEDING) ta.parentNode.insertBefore(mu, ta); }
+// Meter value per month (YYYY-MM), newest value in a month wins. Billing (Davies) readings and the
+// readings sent through the forms are combined; a month's use is that month's value minus the previous month's.
+function muSeries(u, key){
+  var by = {}, put = function(month, date, val){ val = Number(val); if(!month || !isFinite(val)) return; var c = by[month]; if(!c || String(date) >= String(c.date)) by[month] = { date:String(date || ''), val:val }; };
+  ((u && u.meterReadings) || []).forEach(function(r){ if(r[key] == null || r[key] === '') return; var d = blReadingDate(r, key); put(String(d).slice(0, 7), d, r[key]); });
+  var R = MU.reads[muKey(u)] || {}; ((key === 'water' ? R.water : R.elec) || []).forEach(function(e){ if(e.value != null) put(e.month, e.date, e.value); });
+  var months = Object.keys(by).sort(), out = [];
+  for(var i = 1; i < months.length; i++){
+    var a = months[i - 1], b = months[i], gap = (Number(b.slice(0, 4)) * 12 + Number(b.slice(5, 7))) - (Number(a.slice(0, 4)) * 12 + Number(a.slice(5, 7)));
+    var used = Math.round((by[b].val - by[a].val) * 100) / 100;
+    if(gap === 1 && used >= 0) out.push({ month:b, used:used });
+  }
+  return out.slice(-6);
+}
+function muMon(ym){ var m = Number(String(ym).slice(5, 7)); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] || ''; }
+function muLongMon(ym){ return (typeof wrLongMonth === 'function') ? wrLongMonth(ym) : ym; }
+function muNum(n){ return (Math.round(n * 10) / 10).toLocaleString('en-ZA', { maximumFractionDigits:1 }).replace(/,/g, '.'); }
+function muChart(series, color){
+  var max = Math.max.apply(null, series.map(function(p){ return p.used; }).concat([0.001])), w = 320, slot = w / series.length, bw = Math.min(40, slot * 0.62);
+  var h = '<svg viewBox="0 0 ' + w + ' 128" width="100%" role="img" aria-label="Use per month">';
+  series.forEach(function(p, i){
+    var bh = Math.max(3, Math.round(p.used / max * 80)), x = Math.round(i * slot + (slot - bw) / 2), last = i === series.length - 1;
+    h += '<rect x="' + x + '" y="' + (104 - bh) + '" width="' + Math.round(bw) + '" height="' + bh + '" rx="5" fill="' + color + '"' + (last ? '' : ' opacity=".38"') + '><title>' + fnEsc(muLongMon(p.month) + ': ' + muNum(p.used)) + '</title></rect>'
+      + '<text x="' + Math.round(x + bw / 2) + '" y="' + (98 - bh) + '" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="var(--muted)">' + muNum(p.used) + '</text>'
+      + '<text x="' + Math.round(x + bw / 2) + '" y="121" text-anchor="middle" font-family="var(--mono)" font-size="10.5" fill="' + (last ? 'var(--text)' : 'var(--muted)') + '"' + (last ? ' font-weight="600"' : '') + '>' + muMon(p.month) + '</text>';
+  });
+  return h + '</svg>';
+}
+function muUseCard(u, key){
+  var s = muSeries(u, key), water = key === 'water', unit = water ? 'kL' : 'kWh', icon = water ? '💧' : '⚡', title = water ? 'Water use' : 'Electricity use';
+  var h = '<div class="mu-card"><div class="mu-h"><b>' + icon + ' ' + title + '</b><span>' + (s.length > 1 ? 'last ' + s.length + ' months' : '') + '</span></div>';
+  if(!s.length) return h + '<div class="mu-empty">Not enough readings yet. Once two months in a row are on file, your use shows here.</div></div>';
+  var last = s[s.length - 1], prev = s.length > 1 ? s[s.length - 2] : null;
+  h += '<div class="mu-big"><b>' + muNum(last.used) + '</b><span>' + unit + ' in ' + fnEsc(muLongMon(last.month)) + '</span></div>';
+  if(prev){ var d = Math.round((last.used - prev.used) * 10) / 10;
+    h += d === 0 ? '<div class="mu-tr eq">Same as ' + fnEsc(muLongMon(prev.month).split(' ')[0]) + '</div>'
+      : '<div class="mu-tr ' + (d < 0 ? 'dn' : 'up') + '">' + (d < 0 ? '▼ ' : '▲ ') + muNum(Math.abs(d)) + ' ' + unit + (d < 0 ? ' less' : ' more') + ' than ' + fnEsc(muLongMon(prev.month).split(' ')[0]) + '</div>'; }
+  return h + muChart(s, water ? '#3b82c4' : '#d9a441') + '</div>';
+}
+function muReadCard(u){
+  var k = muKey(u), R = MU.reads[k] || {}, now = (typeof wrLocalDate === 'function') ? wrLocalDate() : new Date().toISOString().slice(0, 10), ym = now.slice(0, 7), day = Number(now.slice(8, 10));
+  var prevYm = (function(){ var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1; if(m < 1){ m = 12; y--; } return y + '-' + (m < 10 ? '0' : '') + m; })();
+  var one = function(list, icon, name){
+    if(list == null) return { cls:'', html:'<b>' + icon + ' ' + name + '</b><span>Couldn’t check just now</span>' };
+    var cur = list.filter(function(e){ return e.month === ym; })[0];
+    if(cur) return { cls:'ok', html:'<b>' + icon + ' ' + name + ' ✓</b><span>' + fnEsc(muLongMon(ym).split(' ')[0]) + ' received ' + fnEsc(fnDay(cur.date)) + (cur.value != null ? '<br>Reading ' + fnEsc(String(cur.value)) : '') + '</span>' };
+    var prev = list.filter(function(e){ return e.month === prevYm; })[0];
+    if(day < 15) return { cls:prev ? 'ok' : '', need:false, html:'<b>' + icon + ' ' + name + (prev ? ' ✓' : '') + '</b><span>' + fnEsc(muLongMon(prevYm).split(' ')[0]) + (prev ? ' received ' + fnEsc(fnDay(prev.date)) : ' not received') + '<br>Next: 15–18 ' + fnEsc(muMon(ym)) + '</span>' };
+    return { cls:'late', need:true, html:'<b>' + icon + ' ' + name + '</b><span>' + fnEsc(muLongMon(ym).split(' ')[0]) + ' not received yet' + (day > 18 ? '<br>The window was 15–18 ' + fnEsc(muMon(ym)) : '<br>Send it by the 18th') + '</span>' };
+  };
+  var w = one(R.water, '💧', 'Water'), e = one(R.elec, '⚡', 'Electricity'), base = location.pathname, sfx = (typeof schemeLinkSuffix === 'function') ? schemeLinkSuffix() : '';
+  var h = '<div class="mu-card"><div class="mu-h"><b>Meter readings</b><span>sent 15–18 each month</span></div><div class="mu-st"><div class="mu-s ' + w.cls + '">' + w.html + '</div><div class="mu-s ' + e.cls + '">' + e.html + '</div></div>';
+  if(w.need) h += '<a class="mu-go" href="' + base + '?water' + sfx + '" onclick="muGoRead(\'wr\',\'' + fnEsc(k) + '\')">💧 Send water reading</a>';
+  if(e.need) h += '<a class="mu-go" href="' + base + '?electricity' + sfx + '" onclick="muGoRead(\'er\',\'' + fnEsc(k) + '\')">⚡ Send electricity reading</a>';
+  return h + '</div>';
+}
+function muGoRead(which, k){ try { localStorage.setItem(which === 'wr' ? 'pm_wr_unit' : 'pm_er_unit', k); } catch(e){} }      // the reading form opens on this unit
+function muLevyCard(u){
+  var led = fnLedger(u), id = fnEsc(u.id), bal = fnBalance(u), docs = fnDocs(u), inv = docs.filter(function(d){ return d.kind === 'Invoice'; })[0];
+  var pay = null; led.forEach(function(l){ if(Number(l.credit || 0) > 0 && /bank|payment|pmt/i.test(String(l.src || '') + ' ' + String(l.desc || '')) && (!pay || String(l.date) >= String(pay.date))) pay = l; });
+  var h = '<div class="mu-card"><div class="mu-h"><b>💳 Levy account</b><span>' + (u.statement && u.statement.asOf ? 'as at ' + fnEsc(fnDay(u.statement.asOf)) : '') + '</span></div>';
+  if(!led.length && !inv) return h + '<div class="mu-empty">No statement for this unit yet.</div></div>';
+  h += '<div class="mu-bal"><div><i>Balance</i><b class="' + (bal > 0.005 ? 'owe' : 'ok') + '">' + (led.length ? fnR(bal) : '—') + '</b><span>' + (!led.length ? 'no statement yet' : bal > 0.005 ? 'owing' : bal < -0.005 ? 'in credit' : 'up to date') + '</span></div>'
+    + '<div><i>Latest invoice</i><b>' + (inv ? fnMoney(inv.total) : '—') + '</b><span>' + (inv ? (inv.due ? 'due ' + fnEsc(fnDay(inv.due)) : fnEsc(fnDay(inv.date))) : '') + '</span></div></div>';
+  if(pay) h += '<div class="mu-row" style="margin-top:8px"><span>Last payment</span><em>' + fnR(pay.credit) + ' · ' + fnEsc(fnDay(pay.date)) + '</em></div>';
+  h += '<div class="mu-btns"><button type="button" class="fn-btn" aria-expanded="' + (MU.view === 'inv') + '" onclick="muView(\'inv\')"><span aria-hidden="true">🧾</span> Invoice ' + FN_CHEV + '</button>'
+    + '<button type="button" class="fn-btn" aria-expanded="' + (MU.view === 'stmt') + '" onclick="muView(\'stmt\')"><span aria-hidden="true">📒</span> Statement ' + FN_CHEV + '</button></div>';
+  if(MU.view === 'inv') h += fnInvoiceHtml(u); else if(MU.view === 'stmt') h += fnStatementHtml(u);
+  return h + '</div>';
+}
+function muIssuesCard(){
+  var keys = MU.units.filter(function(u){ return !blIsGarage(u); }).map(function(u){ return wrUnitKey(fnDoor(u)); }), me = MU.user || {}, email = String(me.email || '').trim().toLowerCase();
+  var since = Date.now() - 120 * 86400000;
+  var list = (MU.tickets || []).filter(function(t){
+    if(!t || t.deleted || (t.type && t.type !== 'maintenance')) return false;
+    var mine = (me.id && (t.reporterUserId === me.id || t.createdBy === me.id)) || (email && String(t.reporterEmail || '').trim().toLowerCase() === email) || (t.unit && keys.indexOf(wrUnitKey(t.unit)) >= 0);
+    if(!mine) return false;
+    var st = normalizeStatus(t.status); return !(st === 'done' || st === 'closed') || (t.updated || t.added || 0) > since;
+  }).sort(function(a, b){ var c = function(t){ var s = normalizeStatus(t.status); return s === 'done' || s === 'closed' ? 1 : 0; }; return c(a) - c(b) || (b.added || 0) - (a.added || 0); });
+  var open = list.filter(function(t){ var s = normalizeStatus(t.status); return s !== 'done' && s !== 'closed'; }).length;
+  var h = '<div class="mu-card"><div class="mu-h"><b>📋 Your issues</b><span>' + (open ? open + ' open' : 'none open') + '</span></div>';
+  h += list.length ? list.slice(0, 8).map(function(t){ var s = normalizeStatus(t.status), d = t.dateOpen ? fnDay(t.dateOpen) : (t.added ? ptDay(t.added) : '');
+      return '<div class="mu-row"><div style="min-width:0">' + fnEsc(t.title || 'Issue') + '<small>' + (t.ticketNumber ? '#' + fnEsc(t.ticketNumber) + ' · ' : '') + (d ? 'reported ' + fnEsc(d) : '') + '</small></div><span class="mu-pill p-' + fnEsc(s) + '">' + fnEsc(TK_LABEL[s] || s) + '</span></div>'; }).join('')
+    : '<div class="mu-empty">Nothing logged for your unit lately.</div>';
+  return h + '<button type="button" class="mu-go sec" onclick="muReport()">📝 Report a new issue</button></div>';
+}
+function muReport(){ try { var b = document.querySelector('.pt-row-report'); if(b){ b.scrollIntoView({ behavior:'smooth', block:'start' }); if(b.getAttribute('aria-expanded') !== 'true') b.click(); } } catch(e){} }
+function muToggle(){ MU.open = !MU.open; muRender(); if(MU.open && !MU.units) muLoad(); }
+function muPick(id){ MU.sel = id; MU.view = ''; muRender(); }
+function muView(v){ MU.view = MU.view === v ? '' : v; muRender(); }
+function muRender(){
+  if(!muMount()) return; muOrder(); var box = fnEl('mu-box'), s = muSess();
+  if(!s){ box.style.display = 'none'; box.innerHTML = ''; MU.user = null; MU.units = null; MU.reads = {}; MU.tickets = null; MU.sel = ''; MU.view = ''; return; }      // signed out: nothing is kept
+  var owner = !!{ owner:1, tenant:1, resident:1 }[s.role];      // anyone else (trustees, the agent) only sees the row when the login has a unit
+  if(!owner && MU.units && !MU.units.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  var u = MU.units ? (MU.units.filter(function(x){ return x.id === MU.sel; })[0] || MU.units[0]) : null;
+  var sub = MU.loading && !MU.units ? 'Loading…' : u ? MU.units.map(function(x){ return muLabel(x); }).join(' · ') + ' · readings, levies and issues' : 'Your readings, levies and issues';
+  var h = ptRowHtml({ id:'mu-row', kind:'mu', icon:'🏠', title:'My unit', sub:sub, open:MU.open, controls:'mu-body', onclick:'muToggle()' });
+  if(MU.open){
+    h += '<div id="mu-body" style="margin-top:10px">';
+    if(MU.loading && !MU.units) h += '<div class="mu-empty">Loading your unit…</div>';
+    else if(MU.err) h += '<div class="mu-empty" role="alert">' + fnEsc(MU.err) + '<br><button type="button" class="fn-link" style="margin-top:8px" onclick="muLoad()">Try again</button></div>';
+    else if(!u) h += '<div class="mu-card"><div class="mu-empty"><b>No unit is linked to your login yet.</b><br>Ask a trustee to add your unit number to your login, then sign in again.</div></div>';
+    else {
+      if(MU.units.length > 1) h += '<div class="mu-chips" role="group" aria-label="Which unit">' + MU.units.map(function(x){ return '<button type="button" class="mu-chip" aria-pressed="' + (x.id === u.id) + '" onclick="muPick(\'' + fnEsc(x.id) + '\')">' + muLabel(x) + '</button>'; }).join('') + '</div>';
+      if(!blIsGarage(u)) h += muReadCard(u) + muUseCard(u, 'water') + muUseCard(u, 'elec');
+      if(!MU_TENANT_ROLES[s.role]) h += muLevyCard(u);
+      h += muIssuesCard();
+      h += '<div class="mu-note" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 4px 0"><span>Signed in as <b>' + fnEsc(s.name) + '</b>. Only you and the trustees see this.</span><span><button type="button" class="fn-link" onclick="muLoad()">↻ Refresh</button> <button type="button" class="fn-link" onclick="taSignOut()">Sign out</button></span></div>';
+    }
+    h += '</div>';
+  }
+  box.innerHTML = h; box.style.display = '';
+}
+function muInstall(){
+  if(MU.installed) return; MU.installed = true;
+  var pub = (typeof _PUBLIC_MODE !== 'undefined') ? _PUBLIC_MODE : null; if(!pub || pub.kind !== 'submit') return;      // the report page only
+  if(typeof taRender === 'function'){ var t0 = taRender; taRender = function(){ var r = t0.apply(this, arguments); try { muRender(); if(muSess() && !MU.units && !MU.loading && !MU.err) muLoad(); } catch(e){} return r; }; }      // follows the sign-in and sign-out
+  if(typeof fnDoc === 'function'){ var d0 = fnDoc; fnDoc = function(){ var r = d0.apply(this, arguments); try { muRender(); } catch(e){} return r; }; }      // the invoice picker and "show all" in the levy card
+  if(typeof fnMore === 'function'){ var m0 = fnMore; fnMore = function(){ var r = m0.apply(this, arguments); try { muRender(); } catch(e){} return r; }; }
+  var tries = 0, tick = function(){ if(muMount()){ muRender(); if(muSess() && !MU.units) muLoad(); return; } if(++tries < 30) setTimeout(tick, 300); }; tick();
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', muInstall); else muInstall();
 
 </script>
 
