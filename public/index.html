@@ -13230,16 +13230,14 @@ function ptDRender(){
         }).join('') + ptMtHtml() + '</div>';
   }
   host.innerHTML = h;
-  if(PT.mt && PT.mt.el) ptMtMountPlayer();
 }
 function ptDToggle(){ PT.d.open = !PT.d.open; ptDRender(); }
 
 // ═══ Meetings — under Documents, read live from the "Meetings" folder in Google Drive ═══
 // One entry per meeting folder ("Trustee Meeting PM 20261007"): the transcript and summary open as text
-// in the app; recordings play in the app too (/api/meetings/media, through the Google script), so
-// trustees need no Drive access of their own. Signed-in people only (the report page itself is public):
+// in the app (recordings are left out — Franco's choice), so trustees need no Drive access of their own. Signed-in people only (the report page itself is public):
 // the list comes from /api/meetings, which checks the session token. Nothing is stored in the site.
-PT.mt = { open:false, busy:false, list:null, err:'', at:0, play:'', el:null };
+PT.mt = { open:false, busy:false, list:null, err:'', auth:false, at:0 };
 // Staff who signed in earlier (main app or report page) — the report page itself runs as "guest", so the
 // remembered sign-in is checked too, the same way the trustees' approval list does (taSess).
 function ptMtRole(){
@@ -13252,7 +13250,7 @@ function ptMtCan(){ return !ptPrefix() && ['admin', 'trustee', 'management', 'vi
 async function ptMtApi(body){
   var r = await fetch('/api/meetings', { method:'POST', headers:pmAuth({ 'Content-Type':'application/json' }), body:JSON.stringify(body) });
   var j = null; try { j = await r.json(); } catch(e){}
-  if(r.status === 401) throw new Error('Please sign out and sign in again, then try once more.');
+  if(r.status === 401){ var e401 = new Error('Your sign-in on this phone or computer is from before Meetings existed, so please sign in once more.'); e401.auth = true; throw e401; }
   if(!j) throw new Error('No answer from the server (' + r.status + ').');
   if(!r.ok || j.ok === false) throw new Error(j.error || ('Failed (' + r.status + ')'));
   return j;
@@ -13273,67 +13271,47 @@ function ptMtHtml(){
   if(!ptMtCan()) return '';
   var st = PT.mt, h = '<div style="border-top:1px solid var(--border2)">'
     + '<button type="button" id="pt-mt-btn" aria-expanded="' + st.open + '" aria-controls="pt-mt-list" onclick="ptMtToggle()" style="display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer;font-family:var(--sans);color:var(--text2)">'
-    + '<span style="flex:1;min-width:0"><span style="display:block;font:700 15px/1.3 var(--sans)">Meetings</span><span style="display:block;font:400 12.5px/1.45 var(--sans);color:var(--muted)">Trustee and other meetings — transcripts, summaries and recordings, straight from Google Drive. Only people who are signed in see this.</span></span>'
+    + '<span style="flex:1;min-width:0"><span style="display:block;font:700 15px/1.3 var(--sans)">Meetings</span><span style="display:block;font:400 12.5px/1.45 var(--sans);color:var(--muted)">Trustee and other meetings — transcripts and summaries, straight from Google Drive. Only people who are signed in see this.</span></span>'
     + '<span aria-hidden="true" style="flex:none;font-size:16px;color:var(--muted)">' + (st.open ? '▾' : '▸') + '</span></button>';
   if(st.open){
     h += '<div id="pt-mt-list" style="padding:0 0 6px">';
     if(st.busy && !st.list) h += '<div class="bl-hint" style="padding:6px 0">Loading from Google Drive…</div>';
-    else if(st.err) h += '<div class="bl-hint" style="padding:6px 0;color:var(--red,#d9534f)">' + ptEsc(st.err) + '</div><button type="button" class="bl-btn" onclick="ptMtLoad(true)">Try again</button>';
+    else if(st.err) h += '<div class="bl-hint" style="padding:6px 0;color:var(--red,#d9534f)">' + ptEsc(st.err) + '</div>' + (st.auth ? '<button type="button" class="bl-btn pri" onclick="ptMtSignIn()">Sign in again</button>' : '<button type="button" class="bl-btn" onclick="ptMtLoad(true)">Try again</button>');
     else if(st.list && !st.list.meetings.length) h += '<div class="bl-hint" style="padding:6px 0">No meetings in the Drive folder yet.</div>';
     else if(st.list) h += st.list.meetings.map(function(m){
-        var files = m.files.slice().sort(function(a, b){ return PT_MT_K[ptMtKind(a)].ord - PT_MT_K[ptMtKind(b)].ord; });
+        var files = m.files.filter(function(f){ var k = ptMtKind(f); return k === 'transcript' || k === 'summary'; }).sort(function(a, b){ return PT_MT_K[ptMtKind(a)].ord - PT_MT_K[ptMtKind(b)].ord; });      // transcripts and summaries only — recordings stay in Drive
         return '<div class="pt-mt-m" style="padding:10px 12px;margin-top:8px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2)">'
           + '<div style="font:700 14.5px/1.3 var(--sans);color:var(--text);overflow-wrap:anywhere">' + ptEsc(ptMtTitle(m)) + '</div>'
           + (m.date ? '<div style="font:400 12px var(--sans);color:var(--muted);margin-top:1px">' + ptEsc(ptMtDate(m.date)) + '</div>' : '')
           + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
           + (files.length ? files.map(function(f){
               var k = ptMtKind(f), K = PT_MT_K[k], css = 'display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:600 13px var(--sans);text-decoration:none;cursor:pointer';
-              var label = '<span aria-hidden="true">' + K.ic + '</span>' + ptEsc(K.label) + (k === 'audio' || k === 'video' ? ' <span style="font-weight:400;color:var(--muted)">' + ptEsc(ptMtSize(f.size)) + ' ↗</span>' : '');
-              if(k === 'transcript' || k === 'summary') return '<button type="button" style="' + css + '" title="' + ptEsc(f.name) + '" onclick="ptMtRead(\'' + ptEsc(f.id) + '\')">' + label + '</button>';
-              if((k === 'audio' || k === 'video') && f.media) return '<button type="button" style="' + css + (PT.mt.play === f.id ? ';border-color:var(--accent);color:var(--accent)' : '') + '" aria-pressed="' + (PT.mt.play === f.id) + '" title="' + ptEsc(f.name) + '" onclick="ptMtPlay(\'' + ptEsc(f.id) + '\')"><span aria-hidden="true">' + (PT.mt.play === f.id ? '■' : '▶') + '</span>' + ptEsc(K.label) + ' <span style="font-weight:400;color:var(--muted)">' + ptEsc(ptMtSize(f.size)) + '</span></button>';
-              var href = f.media || f.url;
-              return href ? '<a href="' + ptEsc(href) + '" target="_blank" rel="noopener" style="' + css + '" title="' + ptEsc(f.name) + '">' + label + ' <span aria-hidden="true">↗</span></a>' : '';
-            }).join('') : '<span class="bl-hint">This meeting folder is empty.</span>')
-          + '</div>' + ptMtPlayerHtml(files) + '</div>';
+              return '<button type="button" style="' + css + '" title="' + ptEsc(f.name) + '" onclick="ptMtRead(\'' + ptEsc(f.id) + '\')"><span aria-hidden="true">' + K.ic + '</span>' + ptEsc(K.label) + '</button>';
+            }).join('') : '<span class="bl-hint">No transcript in this meeting folder yet.</span>')
+          + '</div></div>';
       }).join('');
     if(st.list) h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font:400 12px var(--sans);color:var(--muted)">'
       + (st.list.folder && ptMtRole() === 'admin' ? '<a href="' + ptEsc(st.list.folder) + '" target="_blank" rel="noopener" style="color:var(--accent)">Open the folder in Google Drive ↗</a>' : '')
       + '<button type="button" onclick="ptMtLoad(true)" style="background:none;border:0;padding:6px 0;color:var(--accent);font:600 12px var(--sans);cursor:pointer">' + (st.busy ? 'Refreshing…' : '↻ Refresh') + '</button>'
-      + '<span>Recordings play here, straight from Google Drive — they can take a few seconds to start.</span></div>';
+      + '</div>';
     h += '</div>';
   }
   return h + '</div>';
 }
 async function ptMtLoad(fresh){
   var st = PT.mt; if(st.busy) return;
-  st.busy = true; st.err = ''; ptDRender();
+  st.busy = true; st.err = ''; st.auth = false; ptDRender();
   try { var j = await ptMtApi({ action:'list', fresh:!!fresh }); st.list = { meetings:j.meetings || [], folder:j.folder || '' }; st.at = Date.now(); }
-  catch(e){ st.err = 'Couldn’t load the meetings: ' + (e.message || e); }
+  catch(e){ st.err = e.auth ? e.message : 'Couldn’t load the meetings: ' + (e.message || e); st.auth = !!e.auth; }
   st.busy = false; ptDRender();
 }
-// The player for the recording that is playing, under its meeting. Kept outside the re-drawn HTML
-// (PT.mt.el) so a refresh or opening a transcript doesn't stop the sound.
-function ptMtPlayerHtml(files){
-  var f = files.filter(function(x){ return x.id === PT.mt.play; })[0]; if(!f) return '';
-  return '<div id="pt-mt-player" data-id="' + ptEsc(f.id) + '" style="margin-top:8px"></div>';
-}
-function ptMtMountPlayer(){
-  var slot = document.getElementById('pt-mt-player'), el = PT.mt.el;
-  if(!slot || !el || slot.getAttribute('data-id') !== PT.mt.play) return;
-  if(el.parentNode !== slot) slot.appendChild(el);
-}
-function ptMtPlay(id){
-  var st = PT.mt, f = null;
-  if(st.el){ try { st.el.pause(); } catch(e){} st.el.remove(); st.el = null; }
-  if(st.play === id){ st.play = ''; ptDRender(); return; }
-  (st.list ? st.list.meetings : []).forEach(function(m){ m.files.forEach(function(x){ if(x.id === id) f = x; }); });
-  if(!f || !f.media) return;
-  var video = /^video\//.test(f.mime), el = document.createElement(video ? 'video' : 'audio');
-  el.controls = true; el.preload = 'metadata'; el.src = f.media; el.setAttribute('playsinline', '');
-  el.style.cssText = 'display:block;width:100%;' + (video ? 'max-height:60vh;border-radius:10px;background:#000' : '');
-  el.onerror = function(){ var slot = document.getElementById('pt-mt-player'); if(slot && !slot.querySelector('.pt-mt-err')) slot.insertAdjacentHTML('beforeend', '<div class="pt-mt-err bl-hint" style="margin-top:4px;color:var(--red,#d9534f)">Couldn’t play this recording. Tap ↻ Refresh and try again; if it keeps failing the Google script may need updating.</div>'); };
-  st.el = el; st.play = id; ptDRender();
-  try { el.play().catch(function(){}); } catch(e){}
+// No server sign-in token on this device (signed in before the security update): sign out and open the
+// sign-in box of the trustees' list on this page; signing in there re-draws Documents with Meetings.
+function ptMtSignIn(){
+  try { if(typeof taSignOut === 'function') taSignOut(); } catch(e){}
+  try { if(typeof clearLocalSession === 'function') clearLocalSession(); } catch(e){}
+  PT.mt.open = true; ptDRender();
+  try { if(typeof TA !== 'undefined' && !TA.login && typeof taLoginToggle === 'function') taLoginToggle(); var b = document.getElementById('ta-login'); if(b) b.scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
 }
 function ptMtToggle(){ var st = PT.mt; st.open = !st.open; ptDRender(); if(st.open && (!st.list || Date.now() - st.at > 5 * 60 * 1000)) ptMtLoad(false); }
 async function ptMtRead(id){
@@ -14093,7 +14071,7 @@ function taSignOut(){
   try { _currentUserObj = null; _currentRole = null; _isAdmin = false; } catch(e){}
   TA.open = false; TA.list = null; TA.ask = null; TA.msg = null; taRender();
   try { if(typeof PT !== 'undefined' && PT.flow) PT.flow.people = null; if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
-  try { if(typeof PT !== 'undefined' && PT.mt){ if(PT.mt.el){ try { PT.mt.el.pause(); } catch(x){} PT.mt.el.remove(); PT.mt.el = null; } PT.mt.play = ''; PT.mt.open = false; PT.mt.list = null; } if(typeof ptDRender === 'function') ptDRender(); } catch(e){}
+  try { if(typeof PT !== 'undefined' && PT.mt){ PT.mt.open = false; PT.mt.list = null; } if(typeof ptDRender === 'function') ptDRender(); } catch(e){}
 }
 // The newest copy of the ticket, so two trustees approving close together do not overwrite each other.
 async function taFresh(id){

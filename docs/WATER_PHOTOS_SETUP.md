@@ -92,17 +92,16 @@ Use `https://park-manor-bc.netlify.app/?electricity` on the walk-round (also the
 
 ## Meetings (Documents ▸ Meetings on the report page)
 
-The same script (version 7 or newer) also lists the **Meetings** folder in Google Drive, so signed-in
+The same script (version 6 or newer) also lists the **Meetings** folder in Google Drive, so signed-in
 trustees and staff can read each meeting's transcript and summary in the app. Nothing is copied.
 
 1. Paste the new `docs/water-readings-drive.gs` over the old code — **keep your own `SECRET` line**.
 2. Check `MEETINGS_FOLDER_ID` at the top (the part after `/folders/` in the Meetings folder's address).
-3. Run `pmTest` once and approve the extra permissions (Google Docs, and "connect to an external service", which the script uses only to read recordings from your Drive piece by piece). The log should say `Meetings folder: https://drive.google.com/…`.
+3. Run `pmTest` once and approve the extra Google Docs permission. The log should say `Meetings folder: https://drive.google.com/…`.
    If it says not found, the script runs under a different Google account: share the Meetings folder with that account (Viewer).
 4. Deploy ▸ Manage deployments ▸ edit ▸ **New version** (the URL stays the same — no Netlify change needed).
 
 Each meeting is a sub-folder (`Trustee Meeting PM 20261007`); a date in the name sorts it.
 Text files and Google Docs open in the app (a file with "summary" in its name shows as the summary);
-recordings play in the app too (`/api/meetings/media`, a few MB at a time through the script), so trustees
-need no Google Drive access of their own. Only an admin sees the "Open the folder in Google Drive" link.
+recordings are not shown (Franco's choice). Trustees need no Google Drive access of their own. Only an admin sees the "Open the folder in Google Drive" link.
 Optional: `MEETINGS_DRIVE_URL` / `MEETINGS_DRIVE_SECRET` in Netlify point meetings at a separate copy of the script.
