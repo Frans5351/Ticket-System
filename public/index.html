@@ -13240,7 +13240,15 @@ function ptDToggle(){ PT.d.open = !PT.d.open; ptDRender(); }
 // trustees need no Drive access of their own. Signed-in people only (the report page itself is public):
 // the list comes from /api/meetings, which checks the session token. Nothing is stored in the site.
 PT.mt = { open:false, busy:false, list:null, err:'', at:0, play:'', el:null };
-function ptMtCan(){ return !ptPrefix() && typeof _currentRole !== 'undefined' && ['admin', 'trustee', 'management', 'viewer'].indexOf(_currentRole) >= 0 ; }      // (no server token yet → /api/meetings answers 401 and the panel says to sign in again)
+// Staff who signed in earlier (main app or report page) — the report page itself runs as "guest", so the
+// remembered sign-in is checked too, the same way the trustees' approval list does (taSess).
+function ptMtRole(){
+  var r = (typeof _currentRole !== 'undefined') ? _currentRole : '';
+  if(['admin', 'trustee', 'management', 'viewer'].indexOf(r) >= 0) return r;
+  try { var s = (typeof getLocalSession === 'function') ? getLocalSession() : null; if(s && s.userId) return String(s.role || ''); } catch(e){}
+  return '';
+}
+function ptMtCan(){ return !ptPrefix() && ['admin', 'trustee', 'management', 'viewer'].indexOf(ptMtRole()) >= 0; }      // (no server token yet → /api/meetings answers 401 and the panel says to sign in again)
 async function ptMtApi(body){
   var r = await fetch('/api/meetings', { method:'POST', headers:pmAuth({ 'Content-Type':'application/json' }), body:JSON.stringify(body) });
   var j = null; try { j = await r.json(); } catch(e){}
@@ -13289,7 +13297,7 @@ function ptMtHtml(){
           + '</div>' + ptMtPlayerHtml(files) + '</div>';
       }).join('');
     if(st.list) h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font:400 12px var(--sans);color:var(--muted)">'
-      + (st.list.folder && _currentRole === 'admin' ? '<a href="' + ptEsc(st.list.folder) + '" target="_blank" rel="noopener" style="color:var(--accent)">Open the folder in Google Drive ↗</a>' : '')
+      + (st.list.folder && ptMtRole() === 'admin' ? '<a href="' + ptEsc(st.list.folder) + '" target="_blank" rel="noopener" style="color:var(--accent)">Open the folder in Google Drive ↗</a>' : '')
       + '<button type="button" onclick="ptMtLoad(true)" style="background:none;border:0;padding:6px 0;color:var(--accent);font:600 12px var(--sans);cursor:pointer">' + (st.busy ? 'Refreshing…' : '↻ Refresh') + '</button>'
       + '<span>Recordings play here, straight from Google Drive — they can take a few seconds to start.</span></div>';
     h += '</div>';
