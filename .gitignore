@@ -8,3 +8,9 @@ park_manor_attachments/
 .DS_Store
 Thumbs.db
 *.log
+
+# Release packages: unzip and copy the files into place, but don't commit the
+# package itself (the push script adds everything in this folder).
+*.zip
+pm-billing-v*/
+park-manor-pdf-importer/
