@@ -33,11 +33,16 @@ export function requireConfig(cfg) {
 // ── Supabase REST helpers (using service role key, bypasses RLS) ─────────
 // Service key required because passkeys and passkey_challenges tables have
 // RLS enabled and no anon-readable policy.
+// The public (anon) key, as used by the page itself. Only a fallback for when
+// SUPABASE_SERVICE_ROLE_KEY isn't set; the passkey tables still need the service key.
+const SUPA_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYWdjbXpobG5ndHF2cnlkenZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1MTA1OTgsImV4cCI6MjA5NDA4NjU5OH0.TfRrz2iUPFm7AUL55BRNJtyhNl--s8yBbtejcD9yjPU";
+
 export async function supaFetch(cfg, path, init = {}) {
   const url = cfg.supaUrl + path;
+  const key = cfg.supaServiceKey || SUPA_ANON_KEY;
   const headers = {
-    apikey: cfg.supaServiceKey,
-    Authorization: "Bearer " + cfg.supaServiceKey,
+    apikey: key,
+    Authorization: "Bearer " + key,
     "Content-Type": "application/json",
     ...(init.headers || {}),
   };
