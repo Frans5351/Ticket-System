@@ -44,7 +44,9 @@
  * MEETINGS: the same script also lists the "Meetings" folder (see MEETINGS_FOLDER_ID below) so
  * the report page can show each meeting's transcript and summary, read live from Drive.
  * After pasting a new version, run pmTest once more — Google asks to approve
- * Google Docs access too (used only to read transcripts saved as Google Docs).
+ * Google Docs access (to read transcripts saved as Google Docs) and "connect to
+ * an external service" (used only to read recordings from Drive piece by piece,
+ * so trustees can play them in the app without their own Drive access).
  *
  * If you ever change this code, use Deploy ▸ Manage deployments ▸ edit ▸
  * "New version" — the URL stays the same.
@@ -56,7 +58,7 @@ var SECRET       = 'CHANGE-ME-to-a-long-password';
 var ROOT_NAME    = 'Park Manor Water Meter Readings';
 var SIBLING_NAME = 'Park Manor Electricity Meter Readings';   // create ours beside this one
 var MAX_FILES    = 5;
-var VERSION      = 6;            // 6 = meetings (list + transcript text); 5 = newest electricity photo per meter ("last"); 4 = electricity; 3 = names + list/get
+var VERSION      = 7;            // 7 = meeting recordings in pieces (meeting_part); 6 = meetings (list + transcript text); 5 = newest electricity photo per meter ("last"); 4 = electricity; 3 = names + list/get
 // The "Meetings" folder in Drive: one sub-folder per meeting ("Trustee Meeting PM 20261007") holding the
 // recording, the transcript and the summary. The app lists it live and shows the transcripts (read only).
 // The id is the part after /folders/ in the folder's Drive address; if it can't be opened the script
@@ -64,7 +66,8 @@ var VERSION      = 6;            // 6 = meetings (list + transcript text); 5 = n
 // from the one that owns the folder, share the folder with that account (Viewer is enough).
 var MEETINGS_FOLDER_ID = '1aRO0eX6i7XKRfRXF-Rug9zJNvzk86USx';
 var MEETINGS_NAME      = 'Meetings';
-var MAX_TEXT_CHARS     = 600000;   // a transcript longer than this is cut (about 3 hours of talking)
+var MAX_TEXT_CHARS     = 600000;
+var MAX_PART_BYTES     = 3 * 1024 * 1024;   // one piece of a recording per answer (the app asks for the next piece as it plays)   // a transcript longer than this is cut (about 3 hours of talking)
 var ELEC_ROOT_NAME = 'Park Manor Electricity Meter Readings';   // dated folders inside: "15 November 2026" / Unit 7.jpg, Main Meter.jpg
 var PART_CHARS   = 3000000;      // base64 characters per "get" answer (keeps each answer small)
 var MAX_GET_BYTES = 15 * 1024 * 1024;
@@ -80,6 +83,7 @@ function doPost(e) {
     if (body.action === 'last') return out_(lastElec_(body));
     if (body.action === 'meetings') return out_(meetings_());
     if (body.action === 'meeting_text') return out_(meetingText_(body));
+    if (body.action === 'meeting_part') return out_(meetingPart_(body));
     lock.waitLock(20000);                        // one upload at a time so names never clash
     var isElec = body.kind === 'electricity';
     var monthName = clean_(body.month, 40) || 'Unsorted';
@@ -264,6 +268,27 @@ function meetingText_(body) {
   else return { ok: false, error: 'only text files and Google Docs can be shown' };
   var cut = text.length > MAX_TEXT_CHARS;
   return { ok: true, v: VERSION, gotText: true, id: file.getId(), name: file.getName(), url: file.getUrl(), cut: cut, text: cut ? text.slice(0, MAX_TEXT_CHARS) : text };
+}
+
+// One piece of a recording (or any other file) in the Meetings folder, as base64: bytes start..start+length-1.
+// Drive is asked for just that range, so a 70 MB recording never has to fit in memory at once.
+function meetingPart_(body) {
+  var file;
+  try { file = DriveApp.getFileById(String(body.id || '')); } catch (e) { return { ok: false, error: 'file not found' }; }
+  if (file.isTrashed() || !inMeetings_(file)) return { ok: false, error: 'file is not in the Meetings folder' };
+  var size = file.getSize(), start = Math.max(0, Math.floor(Number(body.start) || 0));
+  var len = Math.min(MAX_PART_BYTES, Math.max(1, Math.floor(Number(body.length) || MAX_PART_BYTES)));
+  if (size && start >= size) return { ok: true, v: VERSION, gotPart: true, size: size, start: start, end: start - 1, mime: String(file.getMimeType() || ''), data: '' };
+  var end = size ? Math.min(size - 1, start + len - 1) : start + len - 1;
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.getId()) + '?alt=media', {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: 'bytes=' + start + '-' + end },
+    muteHttpExceptions: true,
+  });
+  var code = r.getResponseCode();
+  if (code !== 206 && code !== 200) return { ok: false, error: 'Drive answered ' + code };
+  var bytes = r.getContent();
+  if (code === 200 && (start > 0 || bytes.length > len)) bytes = bytes.slice(start, end + 1);   // Drive ignored the range
+  return { ok: true, v: VERSION, gotPart: true, size: size, start: start, end: start + bytes.length - 1, mime: String(file.getMimeType() || ''), name: file.getName(), data: Utilities.base64Encode(bytes) };
 }
 
 // Run once from the editor: authorises Drive access and creates the folder.

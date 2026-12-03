@@ -4,6 +4,7 @@
 //
 //   POST /api/meetings  { action: "list" }            → every meeting folder and its files
 //   POST /api/meetings  { action: "text", id }        → the words of one transcript / summary
+//   GET  /api/meetings/media/<id>?t=…                  → a recording, in pieces (meeting-media.js)
 //
 // Signed-in people only (admin, trustee, management, viewer): the report page
 // is public, and the transcripts name owners and talk about money.
@@ -16,36 +17,16 @@
 //   separate copy of the script (e.g. one running under another Google account).
 
 import { jsonResponse, errorResponse, requireSession, STAFF_ROLES } from "./_passkey-shared.js";
+import { driveScript, signMediaToken, OLD_SCRIPT } from "./_meetings-shared.js";
 
 export const config = { path: "/api/meetings" };
 
-const OLD_SCRIPT = "The Google script is an older version without meetings. Paste in the new docs/water-readings-drive.gs, run pmTest once, and deploy a New version (Deploy ▸ Manage deployments ▸ edit ▸ New version).";
-
-function withTimeout(ms) {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), ms);
-  return { signal: c.signal, done: () => clearTimeout(t) };
-}
-
-async function driveScript(payload, ms) {
-  const url = process.env.MEETINGS_DRIVE_URL || process.env.WATER_DRIVE_URL;
-  const secret = process.env.MEETINGS_DRIVE_SECRET || process.env.WATER_DRIVE_SECRET;
-  if (!url || !secret) return { ok: false, notSetUp: true, error: "Google Drive is not connected yet (WATER_DRIVE_URL / WATER_DRIVE_SECRET)." };
-  const to = withTimeout(ms || 22000);
-  try {
-    const r = await fetch(url, { method: "POST", redirect: "follow", signal: to.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret, ...payload }) });
-    const text = await r.text();
-    let j = null; try { j = JSON.parse(text); } catch (e) {}
-    if (!j) return { ok: false, error: "Drive script did not return JSON (status " + r.status + "). Check the web app is deployed with access 'Anyone'." };
-    if (!j.ok) return { ok: false, error: "Drive script: " + (j.error || "failed") };
-    return j;
-  } catch (e) {
-    return { ok: false, error: e.name === "AbortError" ? "Google Drive took too long to answer — try again." : String(e.message || e) };
-  } finally { to.done(); }
-}
-
 const str = (v, max) => String(v == null ? "" : v).slice(0, max);
 const cleanFile = (f) => ({ id: str(f.id, 100), name: str(f.name, 200), mime: str(f.mime, 100), size: Number(f.size) || 0, url: /^https:\/\//.test(String(f.url || "")) ? str(f.url, 300) : "", modified: Number(f.modified) || 0 });
+// Recordings and other files play / open through /api/meetings/media/<id>?t=… (see meeting-media.js),
+// so a signed-in trustee needs no Google Drive access of their own. Links are signed per request
+// (never cached) and last 6 hours.
+const withMedia = (f) => (/^[\w-]{10,100}$/.test(f.id) ? { ...f, media: "/api/meetings/media/" + f.id + "?t=" + signMediaToken(f.id) } : f);
 
 // "Trustee Meeting PM 20261007", "Davies Meeting 20261202", "… 2026-10-07" → "2026-10-07"
 function dateFromName(name) {
@@ -59,8 +40,12 @@ function dateFromName(name) {
 let cache = { at: 0, body: null };
 const CACHE_MS = 60 * 1000;
 
+function signed(body) {
+  return { ...body, meetings: body.meetings.map((m) => ({ ...m, files: m.files.map(withMedia) })), loose: body.loose.map(withMedia) };
+}
+
 async function list(fresh) {
-  if (!fresh && cache.body && Date.now() - cache.at < CACHE_MS) return jsonResponse(200, cache.body);
+  if (!fresh && cache.body && Date.now() - cache.at < CACHE_MS) return jsonResponse(200, signed(cache.body));
   const j = await driveScript({ action: "meetings" });
   if (!j.ok) return jsonResponse(200, { ok: false, notSetUp: !!j.notSetUp, error: j.error });
   if (!j.meetingsListed) return jsonResponse(200, { ok: false, outdated: true, error: j.error || OLD_SCRIPT });
@@ -72,7 +57,7 @@ async function list(fresh) {
   meetings.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.created - a.created);
   const body = { ok: true, folder: /^https:\/\//.test(String(j.folder || "")) ? str(j.folder, 300) : "", meetings, loose: (Array.isArray(j.loose) ? j.loose : []).map(cleanFile), at: Date.now() };
   cache = { at: Date.now(), body };
-  return jsonResponse(200, body);
+  return jsonResponse(200, signed(body));
 }
 
 async function text(id) {
