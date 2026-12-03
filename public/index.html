@@ -2239,7 +2239,7 @@ async function uploadToNetlify(txKey, file){
   var formData = new FormData();
   formData.append('txKey', txKey);
   formData.append('file', file);
-  var r = await fetch('/api/attachments/upload', {method:'POST', body:formData});
+  var r = await fetch('/api/attachments/upload', {method:'POST', headers:pmAuth({}), body:formData});
   if(!r.ok) throw new Error('Upload failed: '+r.status);
   var json = await r.json();
   if(!ATTACHMENTS[txKey]) ATTACHMENTS[txKey]=[];
@@ -2284,7 +2284,7 @@ async function removeAttachment(txKey, idx){
     try {
       var r = await fetch('/api/attachments/delete',{
         method:'POST',
-        headers:{'Content-Type':'application/json'},
+        headers:pmAuth({'Content-Type':'application/json'}),
         body:JSON.stringify({txKey:txKey, filename:att.filename})
       });
       if(!r.ok) console.warn('Server delete failed:', r.status);
@@ -9770,7 +9770,7 @@ async function blCreditNoteUi(uid, id){
 async function _emailDocs(u, o){
   var cc = (BL_SETTINGS.invoice.cc || '').trim() || ((typeof currentSchemeNotifyEmail === 'function') ? currentSchemeNotifyEmail() : '');
   try {
-    var res = await fetch('/api/send-email', { method:'POST', headers:{ 'Content-Type':'application/json' },
+    var res = await fetch('/api/send-email', { method:'POST', headers:pmAuth({ 'Content-Type':'application/json' }),
       body:JSON.stringify({ to:u.ownerEmail, cc:cc || undefined, subject:o.subject, text:o.text, html:o.html || undefined, fromName:BL_SETTINGS.scheme.name, replyTo:BL_SETTINGS.scheme.email || undefined, attachments:o.attachments || [] }) });
     var data = {}; try { data = await res.json(); } catch(e){}
     if(res.ok && data.ok) return { ok:true };
@@ -13969,6 +13969,25 @@ async function taFresh(id){
   return TICKETS[id] || null;
 }
 async function taSave(t){ TICKETS[t.id] = t; await sbUpsert('tickets', t.id, t); if(taInTracker()){ clearTimeout(TA.redraw); TA.redraw = setTimeout(function(){ try { renderTickets(); } catch(e){} }, 60); } }
+// The ticket as stored now, with the time it was last saved (used to detect a save by someone else).
+async function taFreshRow(id){
+  try { var want = scopedId(id), r = await supa.from('tickets').select('id, data, updated_at').eq('id', want).limit(1), row = r && !r.error && Array.isArray(r.data) ? r.data.filter(function(x){ return x && x.id === want; })[0] : null;
+    if(row && row.data){ var t = row.data; t.id = t.id || id; return { t:t, ts:row.updated_at || null, found:true }; } } catch(e){}
+  return TICKETS[id] ? { t:TICKETS[id], ts:null, found:false } : null;
+}
+// Save the ticket only if it has not been saved since it was read (ts). Returns false when someone else got there first.
+async function taSaveIf(t, ts){
+  var want = scopedId(t.id), q = supa.from('tickets').update({ data:t, updated_at:new Date().toISOString() }).eq('id', want);
+  q = ts ? q.eq('updated_at', ts) : q.is('updated_at', null);
+  var r = await q.select('id');
+  if(r && r.error){ await taSave(t); return true; }                 // the check itself failed: save as before rather than lose the approval
+  if(!r || !Array.isArray(r.data) || !r.data.length){
+    var now = await taFreshRow(t.id); if(now && !now.found){ await taSave(t); return true; }   // not stored yet: a plain save creates it
+    return false;
+  }
+  TICKETS[t.id] = t; if(taInTracker()){ clearTimeout(TA.redraw); TA.redraw = setTimeout(function(){ try { renderTickets(); } catch(e){} }, 60); }
+  return true;
+}
 // Email the ticked people at the managing agent. Returns the sentence for the message line.
 async function taTell(t, itemId, people){
   if(!taPeople().length) return '';
@@ -14029,7 +14048,10 @@ async function taDoApprove(tid, itemId, undo){
   var need = taNeed();
   TA.busy = tid + '|' + itemId; taRender();
   try {
-    var t = await taFresh(tid); if(!t) throw new Error('gone');
+    // Two trustees can approve at the same moment. Save only if nobody else saved the ticket since we
+    // read it; if someone did, read it again and re-apply this approval (so no vote is ever lost).
+    for(var attempt = 0; ; attempt++){
+    var fr = await taFreshRow(tid), t = fr && fr.t; if(!t) throw new Error('gone');
     if(!taIsWaiting(t)){ TICKETS[tid] = t; TA.busy = ''; TA.ask = null; taToast('This ticket is no longer awaiting approval.', 'err'); return taLoad(); }
     var it = taItems(t).filter(function(x){ return x.id === itemId; })[0];
     if(!it){ TA.busy = ''; TA.ask = null; taToast('That quote is no longer on the ticket.', 'err'); return taLoad(); }
@@ -14043,7 +14065,9 @@ async function taDoApprove(tid, itemId, undo){
     if(!undo && Array.isArray(t.declines)) t.declines = t.declines.filter(function(d){ return d && !(d.quoteId === itemId && d.trusteeId === s.id); });
     if(!undo && approvals.filter(function(a){ return a.quoteId === itemId; }).length >= need){ taToWip(t, label, 'the last approval was ' + s.name + '’s'); moved = true; }
     var people = (TA.ask && TA.ask.people) || [], told = '';
-    await taSave(t);
+    if(await taSaveIf(t, fr.ts)) break;
+    if(attempt >= 4) throw new Error('busy');
+    }
     if(!undo){ try { if(typeof _notifyAcceptedResidentProposals === 'function') await _notifyAcceptedResidentProposals(t); } catch(e){} }
     if(moved) told = await taTell(t, itemId, people);
     taToast(undo ? 'Your approval was taken back' : moved ? 'Approved — the ticket is now in progress.' + told : 'Approved — thank you', 'ok');
@@ -15377,7 +15401,7 @@ async function _emailInvoiceDocs(u, inv, invPdf, stmtPdf, outstanding){
   var bcInbox = (typeof currentSchemeNotifyEmail==='function') ? currentSchemeNotifyEmail() : '';
   try {
     var res = await fetch('/api/send-email', {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:pmAuth({'Content-Type':'application/json'}),
       body: JSON.stringify({
         to: u.ownerEmail,
         cc: bcInbox || undefined,
@@ -16254,9 +16278,9 @@ async function _emailInvoiceDocs(u, inv, invPdf, stmtPdf, outstanding){
 // ══════════════════════════════════════════════════════════════════════════
 // AUTH (passwords + WebAuthn passkeys + session JWT)
 // ══════════════════════════════════════════════════════════════════════════
-// Hard-coded admin password remains as a break-glass option independent of
-// the users table.
-var ADMIN_USER='admin', ADMIN_PASS='admin';
+// The old built-in admin login (a fixed password in this file, readable by
+// anyone who viewed the page source) has been removed. Admins sign in with
+// their own user account, which has role "admin".
 var _isAdmin=false;
 
 // ── Password hashing ──────────────────────────────────────────────────────
@@ -16308,6 +16332,9 @@ var LOCAL_SESSION_TTL_SEC = 60 * 60 * 24 * 90;
 
 // ── localStorage helpers ─────────────────────────────────────────────────
 function getSessionToken(){ try { return localStorage.getItem(SESSION_TOKEN_KEY); } catch(e){ return null; } }
+// Adds the signed-in person's session token to a request's headers, so the
+// server functions (email, attachments) know who is asking.
+function pmAuth(h){ h = h || {}; try { var t = getSessionToken(); if(t) h['Authorization'] = 'Bearer ' + t; } catch(e){} return h; }
 function setSessionToken(tok){ try { tok ? safeLocalSet(SESSION_TOKEN_KEY, tok) : localStorage.removeItem(SESSION_TOKEN_KEY); } catch(e){} }
 
 // Evict bulky cache entries to free quota. Returns number of bytes freed.
@@ -16775,14 +16802,6 @@ async function doLogin(){
   err.textContent = '';
   if(!u||!p){ err.textContent='Please enter username and password.'; return; }
 
-  // Hard-coded admin password remains as a fallback. No session JWT for this
-  // case, since there's no server-side user record — passkey enrolment won't
-  // work for the built-in admin until they're added as a real user.
-  if(u===ADMIN_USER && p===ADMIN_PASS){
-    postLoginUiSetup({id:'__admin__', username:'admin', name:'Admin', role:'admin', tabs:[]});
-    closeLoginModal();
-    return;
-  }
 
   // ── Local check first (preserves the pre-passkey behaviour). ───────────
   // Match by username, then verify the password against the stored value
@@ -17039,9 +17058,10 @@ function tryRestoreSession(){
       role: local.role || 'viewer',
       tabs: []
     };
-    // Hard-coded admin uses id '__admin__' and isn't in USERS — synthesise.
+    // The old built-in admin no longer exists: a saved session for it is not restored.
     if(local.userId === '__admin__'){
-      userObj = {id:'__admin__', username:'admin', name:'Admin', role:'admin', tabs:[]};
+      try { clearLocalSession(); } catch(e){}
+      return false;
     }
     postLoginUiSetup(userObj, {skipPersist: true}); // already persisted
     return true;
@@ -19203,7 +19223,7 @@ async function tktEmailSupplier(supId, btnEl){
   try {
     var res = await fetch('/api/send-email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: pmAuth({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         to: sup.email,
         subject: subject,
@@ -22627,7 +22647,7 @@ async function _emailResidentProposalAccepted(t, c){
   ].join('\n');
   try {
     var res = await fetch('/api/send-email', {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:pmAuth({'Content-Type':'application/json'}),
       body: JSON.stringify({
         to: c.proposerEmail,
         cc: bcInbox || undefined,
@@ -23332,12 +23352,40 @@ async function approveTicketQuoteAs(invId, trusteeId, allowReassign){
   refreshStatusDropdownGating(liveT);
   // Suspend the visibility refetch while we save, so a tab focus event can't
   // overwrite our in-progress write.
+  // The approval is added to the ticket as it is stored NOW (not to this
+  // screen's copy, which may be minutes old), and saved only if nobody else
+  // saved it in between, so two trustees approving together can't lose a vote.
   _ticketSaveInFlight = true;
-  try { await saveTickets([_currentTicketId]); }
-  catch(e){ console.warn('approveTicketQuoteAs: saveTickets error', e); }
+  try {
+    var savedT = await pmAddApprovalSafely(_currentTicketId, liveApprovals[liveApprovals.length - 1], liveT.log[liveT.log.length - 1]);
+    if(savedT){ liveT.approvals = savedT.approvals; liveT.log = savedT.log; liveT.updated = savedT.updated; }
+    else await saveTickets([_currentTicketId]);
+  }
+  catch(e){ console.warn('approveTicketQuoteAs: save error', e); }
   finally { _ticketSaveInFlight = false; }
+  renderTicketApprovalPanel(liveT);
+  renderTicketLog(liveT);
+  refreshStatusDropdownGating(liveT);
   try { await _notifyAcceptedResidentProposals(liveT); } catch(e){ console.warn('proposal-accepted notify failed', e); }
   renderTickets();
+}
+
+// Add one approval (and its log line) to the ticket as stored now, retrying if
+// someone else saves the ticket at the same moment. Returns the saved ticket,
+// or null if it could not be read (the caller then saves as before).
+async function pmAddApprovalSafely(ticketId, approval, logEntry){
+  if(typeof taFreshRow !== 'function' || typeof taSaveIf !== 'function') return null;
+  for(var attempt = 0; attempt < 5; attempt++){
+    var fr = await taFreshRow(ticketId);
+    if(!fr || !fr.found) return null;
+    var t = fr.t, list = getTicketApprovals(t).slice();
+    if(list.some(function(a){ return a && a.trusteeId === approval.trusteeId && a.quoteId === approval.quoteId; })) return t;   // already recorded
+    list.push(approval);
+    t.approvals = list; t.approvedQuoteId = null; t.approvedBy = null; t.approvedByName = null; t.approvedAt = null; t.updated = Date.now();
+    t.log = t.log || []; if(logEntry) t.log.push(logEntry);
+    if(await taSaveIf(t, fr.ts)) return t;
+  }
+  throw new Error('The ticket kept changing while saving the approval. Please try again.');
 }
 
 // Admin-only: revoke ANY approval by the trustee's id. Used from the small ✕
@@ -26220,7 +26268,7 @@ async function sendLoginDetails(){
     await sbUpsertUser(id, live);
     await saveUsers();
     var r = await fetch('/api/send-credentials', {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:pmAuth({'Content-Type':'application/json'}),
       body: JSON.stringify({ mode:'invite', email: email, username: live.username, password: tmp, name: live.name||'' })
     });
     var data = await r.json().catch(function(){ return {}; });
@@ -28415,13 +28463,6 @@ async function shareDoLogin(){
     return true;
   }
 
-  // Built-in admin fallback (matches doLogin's hard-coded admin path).
-  try{
-    if(typeof ADMIN_USER !== 'undefined' && typeof ADMIN_PASS !== 'undefined' && u === ADMIN_USER && p === ADMIN_PASS){
-      if(establish({ id:'__admin__', username:'admin', name:'Admin', role:'admin' })) shareRenderApprovalSection();
-      return;
-    }
-  }catch(e){}
 
   // Local check when USERS is already loaded (usually not, in share view).
   try{

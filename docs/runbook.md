@@ -166,7 +166,7 @@ Ranked roughly by severity:
 1. ~~Passwords are plaintext~~ **Fixed (August 2026):** salted SHA-256 with a `sha256$` prefix, matching hashing client-side and in `functions/_passkey-shared.js` / `send-credentials`. Legacy plaintext still verifies and upgrades on next password change.
 2. **Photos stored as base64 in `invoices.data`.** Rows can be 5-10MB. Slow queries at scale. Fix requires migrating to Supabase Storage + updating the render pipeline to fetch URLs.
 3. **No RLS policies.** Supabase Row-Level Security is off. Access is enforced only by the anon key + app-level checks. If the anon key leaks, everything is readable.
-4. **Hardcoded admin path.** The legacy "admin/admin" fallback bypasses the server endpoint (no JWT, no passkey). Kept because losing access is worse than the weak auth. Retire once passkey enrolment is universal.
+4. ~~Hardcoded admin path~~ **Removed (December 2026).** The built-in admin login is gone; admins sign in with their own user account (role "admin"). `/api/send-email`, `/api/send-credentials` (invite) and `/api/attachments/upload|delete` now need the signed-in session token (`Authorization: Bearer …`, added by `pmAuth()` in the page), so `PASSKEY_JWT_SECRET` must be set in Netlify. Attachments only accept photos, PDFs and Office files, and anything that is not a photo or PDF is served as a download.
 5. **Concurrent-edit races.** Last-write-wins. Rare in practice but real.
 6. **Long conversation state on visibilitychange.** The tab-refocus refetch can cause "docs disappear then reappear" flicker. Mostly fixed but keep an eye on it.
 

@@ -2,6 +2,7 @@
 // Removes a file from Netlify Blobs and updates the index
 
 import { getStore } from "@netlify/blobs";
+import { requireSession, STAFF_ROLES } from "./_passkey-shared.js";
 
 export const config = { path: "/api/attachments/delete" };
 
@@ -9,6 +10,10 @@ export default async function handler(req, context) {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
   }
+
+  // Only signed-in staff may add or remove files.
+  const auth = requireSession(req, STAFF_ROLES);
+  if (auth.error) return auth.error;
 
   try {
     const { txKey, filename } = await req.json();

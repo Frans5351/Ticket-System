@@ -14,7 +14,7 @@
 //
 // Email transport + setup: see functions/_email-shared.js (Brevo).
 
-import { jsonResponse, errorResponse, getConfig } from "./_passkey-shared.js";
+import { jsonResponse, errorResponse, getConfig, requireSession } from "./_passkey-shared.js";
 import crypto from "node:crypto";
 import { sendEmail, emailConfigError, looksLikeEmail } from "./_email-shared.js";
 
@@ -99,6 +99,9 @@ export default async function handler(req) {
   const mode = String(body.mode || "");
 
   if (mode === "invite") {
+    // Only an admin or trustee (who manage users) may send login details.
+    const auth = requireSession(req, ["admin", "trustee"]);
+    if (auth.error) return auth.error;
     const email = String(body.email || "").trim();
     const username = String(body.username || "").trim().slice(0, 100);
     const password = String(body.password || "").slice(0, 100);
