@@ -13314,21 +13314,49 @@ function ptMtSignIn(){
   try { if(typeof TA !== 'undefined' && !TA.login && typeof taLoginToggle === 'function') taLoginToggle(); var b = document.getElementById('ta-login'); if(b) b.scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
 }
 function ptMtToggle(){ var st = PT.mt; st.open = !st.open; ptDRender(); if(st.open && (!st.list || Date.now() - st.at > 5 * 60 * 1000)) ptMtLoad(false); }
+// The reader: its own full-screen sheet above everything (the report page itself sits at z-index 2000,
+// above the app's shared dialog, which is why that one can't be used here). Find a word, download as .txt.
+function ptMtReaderClose(){
+  var o = document.getElementById('pt-mt-reader'); if(o) o.remove();
+  document.removeEventListener('keydown', ptMtReaderKey);
+  PT.mt.text = null; PT.mt.textName = '';
+  var back = PT.mt.back; PT.mt.back = null; if(back && back.focus) try { back.focus(); } catch(e){}
+}
+function ptMtReaderKey(e){ if(e.key === 'Escape') ptMtReaderClose(); }
+function ptMtDownload(){
+  if(PT.mt.text == null) return;
+  try {
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([PT.mt.text], { type:'text/plain;charset=utf-8' }));
+    a.href = url; a.download = String(PT.mt.textName || 'transcript.txt').replace(/[\\/:*?"<>|]/g, '_'); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  } catch(e){}
+}
 async function ptMtRead(id){
-  if(typeof blDialog !== 'function') return;
+  ptMtReaderClose();
   var f = null; (PT.mt.list ? PT.mt.list.meetings : []).forEach(function(m){ m.files.forEach(function(x){ if(x.id === id) f = Object.assign({ meeting:m }, x); }); });
-  var title = f ? ptMtTitle(f.meeting) + ' — ' + PT_MT_K[ptMtKind(f)].label : 'Meeting';
-  blDialog({ title:title, body:'<div class="bl-hint">Loading from Google Drive…</div>', buttons:[{ label:'Close', value:null }] });
+  var title = f ? ptMtTitle(f.meeting) + ' — ' + PT_MT_K[ptMtKind(f)].label : 'Meeting', sub = f && f.meeting.date ? ptMtDate(f.meeting.date) : '';
+  PT.mt.back = document.activeElement;
+  var o = document.createElement('div'); o.id = 'pt-mt-reader'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', title);
+  o.style.cssText = 'position:fixed;inset:0;z-index:2100;display:flex;flex-direction:column;background:var(--bg,#fff);color:var(--text);font-family:var(--sans)';
+  var btn = 'flex:none;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font:600 14px var(--sans);cursor:pointer';
+  o.innerHTML = '<div style="flex:none;display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border2);background:var(--surface)">'
+      + '<div style="flex:1;min-width:0"><div style="font:700 16px/1.3 var(--sans);overflow-wrap:anywhere">' + ptEsc(title) + '</div>' + (sub ? '<div style="font:400 12px var(--sans);color:var(--muted)">' + ptEsc(sub) + '</div>' : '') + '</div>'
+      + '<button type="button" id="pt-mt-dl" style="' + btn + '" onclick="ptMtDownload()" disabled>⬇ Download</button>'
+      + '<button type="button" id="pt-mt-close" style="' + btn + '" onclick="ptMtReaderClose()" aria-label="Close">✕</button></div>'
+    + '<div style="flex:none;padding:10px 16px 0;max-width:820px;width:100%;margin:0 auto;box-sizing:border-box"><input type="search" id="pt-mt-find" placeholder="Find a word…" aria-label="Find in this text" oninput="ptMtFind(this.value)" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;color:var(--text);font:400 16px var(--sans)"></div>'
+    + '<div id="pt-mt-text" tabindex="0" style="flex:1;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.65 var(--sans);color:var(--text2);padding:12px 16px 24px;max-width:820px;width:100%;margin:0 auto;box-sizing:border-box">Loading from Google Drive…</div>';
+  document.body.appendChild(o);
+  document.addEventListener('keydown', ptMtReaderKey);
+  try { document.getElementById('pt-mt-close').focus(); } catch(e){}
   try {
     var j = await ptMtApi({ action:'text', id:id });
-    var el = document.getElementById('bl-dlg-body'); if(!el) return;
-    el.innerHTML = '<input type="search" id="pt-mt-find" placeholder="Find a word…" aria-label="Find in this text" oninput="ptMtFind(this.value)" style="width:100%;box-sizing:border-box;padding:9px 10px;margin-bottom:8px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 15px var(--sans)">'
-      + '<div id="pt-mt-text" tabindex="0" style="max-height:62vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--sans);color:var(--text2);padding-right:4px">' + ptEsc(j.text) + '</div>'
-      + (j.cut ? '<div class="bl-hint" style="margin-top:6px">This is long, so only the first part is shown — open it in Google Drive for the rest.</div>' : '')
-      + (j.url ? '<div style="margin-top:8px;font:400 12.5px var(--sans)"><a href="' + ptEsc(j.url) + '" target="_blank" rel="noopener" style="color:var(--accent)">Open in Google Drive ↗</a></div>' : '');
-    PT.mt.text = j.text;
+    var box = document.getElementById('pt-mt-text'); if(!box || document.getElementById('pt-mt-reader') !== o) return;
+    PT.mt.text = j.text; PT.mt.textName = j.name || (title + '.txt');
+    box.textContent = j.text;
+    if(j.cut) box.insertAdjacentHTML('afterend', '<div class="bl-hint" style="flex:none;padding:6px 16px 12px;text-align:center">This is very long, so only the first part is shown.</div>');
+    var dl = document.getElementById('pt-mt-dl'); if(dl) dl.disabled = false;
   } catch(e){
-    var el2 = document.getElementById('bl-dlg-body'); if(el2) el2.innerHTML = '<div class="bl-hint" style="color:var(--red,#d9534f)">Couldn’t open it: ' + ptEsc(e.message || e) + '</div>';
+    var b2 = document.getElementById('pt-mt-text'); if(b2) b2.innerHTML = '<span style="color:var(--red,#d9534f)">Couldn’t open it: ' + ptEsc(e.message || e) + '</span>';
   }
 }
 // Highlight a word in the open transcript and jump to the first match.
