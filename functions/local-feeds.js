@@ -24,9 +24,10 @@ export const config = { path: "/api/local-feeds" };
 const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYWdjbXpobG5ndHF2cnlkenZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1MTA1OTgsImV4cCI6MjA5NDA4NjU5OH0.TfRrz2iUPFm7AUL55BRNJtyhNl--s8yBbtejcD9yjPU";
 const UA = "ParkManorNoticeBoard/1.0";
 const TIMEOUT_MS = 5000;
+let budget = TIMEOUT_MS;       // per request; the scheduled refresh allows longer
 
 async function get(url, kind = "json") {
-  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: kind === "json" ? "application/json" : "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: kind === "json" ? "application/json" : "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(budget) });
   if (!r.ok) throw new Error(new URL(url).hostname + " " + r.status);
   return kind === "json" ? r.json() : r.text();
 }
@@ -50,8 +51,9 @@ const FETCHERS = {
     return parseOutages([].concat(...lists.map((x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value : []))), s.suburbs);
   },
   async warnings(s) {
-    const links = sawsCandidates(await get(URLS.sawsRss, "text"));
-    const caps = await Promise.allSettled(links.map((l) => get(l, "text").then((x) => parseCap(x, s.warnArea, Date.now(), l))));
+    const rss = await get(URLS.sawsRss.replace(/^http:/, "https:"), "text").catch(() => get(URLS.sawsRss, "text"));
+    const links = sawsCandidates(rss);
+    const caps = await Promise.allSettled(links.map((l) => get(l.replace(/^http:/, "https:"), "text").catch(() => get(l, "text")).then((x) => parseCap(x, s.warnArea, Date.now(), l))));
     const seen = new Set();
     return caps.filter((x) => x.status === "fulfilled" && x.value).map((x) => x.value)
       .filter((w) => { const k = w.event + "|" + w.expires; return !seen.has(k) && seen.add(k); }).slice(0, 5);
@@ -70,39 +72,47 @@ const FETCHERS = {
   },
 };
 
-export default async function handler(req) {
-  const url = new URL(req.url);
-  const prefix = url.searchParams.get("prefix") || "";
-  if (!/^([\w-]{1,40}:)?$/.test(prefix)) return json({ error: "bad prefix" }, 400);
+// Bring the cached copy for one scheme up to date (only the sources that are due) and return it.
+export async function refresh(prefix, opts = {}) {
   const s = await loadSettings(prefix);
-  if (!s.on) return json({ on: false, area: s.area });
-
+  if (!s.on) return { s, cache: null };
   const store = getStore("local-feeds"), key = "cache:" + (prefix || "_");
   const sig = JSON.stringify(s);
   let cache = null;
   try { cache = await store.get(key, { type: "json" }); } catch { cache = null; }
   if (!cache || cache.sig !== sig) cache = { sig, src: {} };       // settings changed: start again
 
-  const now = Date.now(), todo = Object.keys(FETCHERS).filter((k) => s.show[k] && (!cache.src[k] || now - (cache.src[k].at || 0) > SOURCES[k].ttl));
+  const now = Date.now(), early = opts.early || 0;
+  const todo = Object.keys(FETCHERS).filter((k) => s.show[k] && (!cache.src[k] || now - (cache.src[k].at || 0) > SOURCES[k].ttl - early));
   if (todo.length) {
+    budget = opts.timeoutMs || TIMEOUT_MS;
     const res = await Promise.allSettled(todo.map((k) => FETCHERS[k](s)));
     todo.forEach((k, i) => {
       const prev = cache.src[k] || {};
       if (res[i].status === "fulfilled") cache.src[k] = { at: now, ok: now, data: res[i].value };
       else {
-        console.warn("local-feeds", k, String(res[i].reason && res[i].reason.message || res[i].reason));
-        cache.src[k] = { at: now - SOURCES[k].ttl + 2 * 60e3, ok: prev.ok || 0, data: prev.data ?? null, err: true };   // try again in 2 minutes
+        const why = String((res[i].reason && (res[i].reason.name === "TimeoutError" ? "timed out" : res[i].reason.message)) || res[i].reason).slice(0, 80);
+        console.warn("local-feeds", k, why);
+        cache.src[k] = { at: now - SOURCES[k].ttl + 2 * 60e3, ok: prev.ok || 0, data: prev.data ?? null, err: why };   // try again in 2 minutes
       }
     });
     try { await store.setJSON(key, cache); } catch (e) { console.warn("local-feeds save", e && e.message); }
   }
+  return { s, cache };
+}
 
-  const out = { on: true, at: new Date(now).toISOString(), area: s.area, lat: s.lat, lon: s.lon, errors: [] };
+export default async function handler(req) {
+  const url = new URL(req.url);
+  const prefix = url.searchParams.get("prefix") || "";
+  if (!/^([\w-]{1,40}:)?$/.test(prefix)) return json({ error: "bad prefix" }, 400);
+  const { s, cache } = await refresh(prefix);
+  if (!cache) return json({ on: false, area: s.area });
+  const out = { on: true, at: new Date().toISOString(), area: s.area, lat: s.lat, lon: s.lon, errors: [] };
   for (const k of Object.keys(FETCHERS)) {
     const c = s.show[k] ? cache.src[k] : null;
     out[k] = c ? c.data : null;
     if (c) out[k + "At"] = c.ok ? new Date(c.ok).toISOString() : "";
-    if (c && c.err) out.errors.push(k);
+    if (c && c.err) out.errors.push(k + ": " + c.err);
   }
   return json(out);
 }

@@ -81,7 +81,8 @@ export function parseOutages(records, suburbs, now = Date.now()) {
   const out = [], seen = new Set();
   for (const r of Array.isArray(records) ? records : []) {
     if (!r || typeof r !== "object" || !areaMatches(r.area, suburbs)) continue;
-    const id = String(r.Id ?? r.id ?? ""); if (id && seen.has(id)) continue; if (id) seen.add(id);
+    const id = String(r.Id ?? r.id ?? ""), same = normName([r.service_area, r.title, r.area, r.location, String(r.start_timestamp || "").slice(0, 10)].join(" "));
+    if ((id && seen.has(id)) || seen.has(same)) continue; if (id) seen.add(id); seen.add(same);       // the City often lists one job twice
     const end = Date.parse(r.forecast_end_timestamp || "") || 0;
     const exp = Date.parse(r.expiry_date || "") || 0;
     if ((end && end < now - 2 * 3600e3) || (exp && exp < now)) continue;          // long over
