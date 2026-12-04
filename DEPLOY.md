@@ -65,3 +65,14 @@ Set in Netlify → Environment variables, then redeploy:
 | `APP_BASE_URL` | Optional; defaults to the production URL |
 
 Brevo's **IP restriction for API keys must stay OFF** (serverless IPs rotate).
+
+## "Around us" live feeds (report page)
+
+`/api/local-feeds` (functions/local-feeds.js) fills the live box under the
+notices: City of Cape Town outages in our suburbs, SA Weather Service warnings,
+the weather (Open-Meteo) and local news. It caches each
+source in Netlify Blobs (`local-feeds` store) for 10–30 minutes, so the outside
+services are asked a few times an hour at most. Where and what is set in
+Settings ▸ The report page ▸ **Around us** (settings key `local_feeds`).
+
+No keys or env vars are needed.
