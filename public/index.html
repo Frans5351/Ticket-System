@@ -12677,7 +12677,7 @@ function ptInject(){
     ['em', 'ag', 'cs'].forEach(function(k){ ptCRender(k); ptCLoad(k).then(function(){ ptCRender(k); }); });
     ptDRender(); ptDLoad().then(ptDRender);
     ptWLoad().then(ptWRender);
-    ptNLoad().then(ptNRender);
+    ptKLoad().then(ptNRender); ptNLoad().then(ptNRender);
     ptLLoad().then(ptLRender);
     ptARender(); ptFreshStart();
     var phIn = document.getElementById('pub-photos');
@@ -13436,17 +13436,17 @@ async function ptNLoad(){
 function ptNLive(){ var t = ptToday(); return (PT.n.list || []).filter(function(e){ return !e.until || e.until >= t; }); }
 function ptNRender(){
   var host = document.getElementById('pt-notices'); if(!host) return;
-  var live = ptNLive();
+  var live = ptKLive().concat(ptNLive());      // tonight's reminders (bins…) first, then the trustees' notices
   if(!live.length){ host.innerHTML = ''; host.style.display = 'none'; return; }
   var C = '#6d5dd3';
   host.style.display = '';
   host.innerHTML = '<div role="region" aria-label="Notices" style="padding:12px 14px 12px 16px;border-radius:14px;border:1.5px solid rgba(109,93,211,.4);border-left:5px solid ' + C + ';background:rgba(109,93,211,.08);font-family:var(--sans);color:var(--text2)">'
     + '<div style="font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + ';margin-bottom:2px"><span aria-hidden="true">📢 </span>Notice' + (live.length > 1 ? 's' : '') + '</div>'
     + live.map(function(e, i){
-        return '<div class="pt-n-row" style="padding:8px 0 ' + (i === live.length - 1 ? '0' : '8px') + ';' + (i ? 'border-top:1px solid rgba(109,93,211,.22);' : '') + '"><div style="font:700 15px/1.35 var(--sans);overflow-wrap:anywhere">' + ptEsc(e.title) + '</div>'
+        return '<div class="pt-n-row' + (e.rem ? ' pt-n-rem' : '') + '" style="padding:8px 0 ' + (i === live.length - 1 ? '0' : '8px') + ';' + (i ? 'border-top:1px solid rgba(109,93,211,.22);' : '') + '"><div style="font:700 15px/1.35 var(--sans);overflow-wrap:anywhere">' + (e.rem ? '<span aria-hidden="true">' + ptEsc(e.icon || '🔔') + ' </span>' : '') + ptEsc(e.title) + '</div>'
           + (e.text ? '<div style="font:400 13.5px/1.5 var(--sans);margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere">' + ptEsc(e.text) + '</div>' : '')
           + (e.until ? '<div style="font:400 11.5px var(--sans);color:var(--muted);margin-top:3px">Until ' + ptEsc(ptNDay(e.until)) + '</div>' : '')
-          + '<div style="margin-top:2px">' + ptWaLink(ptWaNoticeText(e), 'Share on WhatsApp', true) + '</div></div>';
+          + (e.rem ? '</div>' : '<div style="margin-top:2px">' + ptWaLink(ptWaNoticeText(e), 'Share on WhatsApp', true) + '</div></div>');
       }).join('') + '</div>';
 }
 // ── Settings (admin or trustee): write the notices ──
@@ -13481,6 +13481,83 @@ async function ptNEdit(){
   try { await sbSetSetting(PT_N.key, { list:list }); await ptNLoad(); var live = ptNLive().length; if(typeof blToast === 'function') blToast(live ? live + ' notice' + (live > 1 ? 's' : '') + ' showing on the report page' : 'No notices showing', 'ok'); }
   catch(e){ if(typeof blToast === 'function') blToast('Couldn’t save — try again.', 'err'); }
   ptEmSettings();
+}
+
+// ═══ Weekly reminders — bins and other collections, in the notices the evening before ═══
+// Settings key "report_reminders" = { list:[{ label, day, from, text, icon }] }: "day" is the collection day
+// (0 Sunday … 6 Saturday), "from" the time the evening before when it starts to show (HH:MM, South African
+// time). It stays up until 12:00 on the day itself, then goes away by itself until next week. Until a list
+// is saved the two Park Manor collections below show; a saved empty list means none.
+var PT_K = { key:'report_reminders', max:8, until:'12:00', days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+  def:[ { label:'Bins', day:4, from:'17:00', text:'', icon:'🗑️' },
+        { label:'Wednesday collection', day:3, from:'17:00', text:'', icon:'♻️' } ] };
+PT.k = { list:null, timer:0 };
+function ptKTime(v, d){ v = String(v || '').trim(); return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d; }
+function ptKClean(list){
+  return (Array.isArray(list) ? list : []).map(function(e){ e = e || {}; var day = parseInt(e.day, 10);
+      return { label:String(e.label || '').trim().slice(0, 60), day:(day >= 0 && day <= 6) ? day : 4, from:ptKTime(e.from, '17:00'), text:String(e.text || '').trim().slice(0, 200), icon:String(e.icon || '🔔').slice(0, 4) }; })
+    .filter(function(e){ return e.label; }).slice(0, PT_K.max);
+}
+async function ptKLoad(){
+  var v = null; try { v = await sbGetSetting(PT_K.key); if(typeof v === 'string') v = JSON.parse(v); } catch(e){ v = null; }
+  var saved = !!v && typeof v === 'object' && Array.isArray(v.list);
+  PT.k.list = saved ? ptKClean(v.list) : (ptPrefix() ? [] : ptKClean(PT_K.def));      // the defaults are Park Manor's own
+  if(!PT.k.timer) PT.k.timer = setInterval(function(){ if(document.visibilityState === 'visible') ptNRender(); }, 60000);      // comes up at 17:00 by itself on a page left open
+  return PT.k.list;
+}
+// Day of the week and HH:MM now, in South Africa (whatever the phone's own time zone).
+function ptKNow(){
+  try {
+    var f = new Intl.DateTimeFormat('en-GB', { timeZone:'Africa/Johannesburg', weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false }).formatToParts(new Date()), g = {};
+    f.forEach(function(p){ g[p.type] = p.value; });
+    var wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g.weekday), hh = g.hour === '24' ? '00' : g.hour;
+    if(wd >= 0) return { wd:wd, hm:hh + ':' + g.minute };
+  } catch(e){}
+  var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; }; return { wd:d.getDay(), hm:p(d.getHours()) + ':' + p(d.getMinutes()) };
+}
+function ptKLive(){
+  var n = ptKNow(), out = [];
+  (PT.k.list || []).forEach(function(e){
+    var eve = n.wd === (e.day + 6) % 7 && n.hm >= e.from, morning = n.wd === e.day && n.hm < PT_K.until;
+    if(!eve && !morning) return;
+    var dayName = PT_K.days[e.day];
+    out.push({ rem:true, icon:e.icon, title:e.label + (eve ? ' tomorrow (' + dayName + ')' : ' today'),
+      text:e.text || (eve ? 'Put it out tonight — collection is tomorrow, ' + dayName + ', morning.' : 'Collection is this morning — put it out now if you haven’t yet.'), until:'' });
+  });
+  return out;
+}
+// ── Settings (admin or trustee): the weekly reminders ──
+PT.kEdit = null;
+function ptKEditRows(){
+  var inCss = 'width:100%;padding:9px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 15px var(--sans);outline:none;box-sizing:border-box;min-height:44px';
+  return PT.kEdit.rows.map(function(e, i){
+    return '<div style="padding:10px 0;' + (i ? 'border-top:1px solid var(--border2)' : '') + '"><div style="display:flex;gap:8px;align-items:center">'
+      + '<input id="pt-ki-' + i + '" maxlength="4" aria-label="Icon" value="' + ptEsc(e.icon || '🔔') + '" style="' + inCss + ';flex:none;width:52px;text-align:center">'
+      + '<input id="pt-kl-' + i + '" maxlength="60" placeholder="What — e.g. Bins, Recycling" aria-label="Reminder ' + (i + 1) + '" value="' + ptEsc(e.label) + '" style="' + inCss + ';flex:1;min-width:0;font-weight:600">'
+      + '<button type="button" aria-label="Remove ' + ptEsc(e.label || 'this reminder') + '" onclick="ptKEditDel(' + i + ')" style="flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--red,#d9534f);font-size:16px;cursor:pointer">✕</button></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'
+      + '<label style="flex:1 1 150px;font:400 12.5px var(--sans);color:var(--muted)">Collection day<select id="pt-kd-' + i + '" style="' + inCss + ';margin-top:3px">' + PT_K.days.map(function(d, k){ return '<option value="' + k + '"' + (k === e.day ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></label>'
+      + '<label style="flex:1 1 120px;font:400 12.5px var(--sans);color:var(--muted)">Show from (the evening before)<input id="pt-kf-' + i + '" type="time" value="' + ptEsc(e.from) + '" style="' + inCss + ';margin-top:3px"></label></div>'
+      + '<input id="pt-kt-' + i + '" maxlength="200" placeholder="Own wording (optional) — otherwise “Put it out tonight…”" aria-label="Reminder ' + (i + 1) + ' wording" value="' + ptEsc(e.text) + '" style="' + inCss + ';margin-top:6px"></div>';
+  }).join('') || '<div class="bl-hint">No weekly reminders.</div>';
+}
+function ptKEditCollect(){ var ed = PT.kEdit; if(!ed) return; ed.rows = ed.rows.map(function(e, i){ var g = function(p){ var el = document.getElementById(p + i); return el ? el.value : ''; }; return { icon:g('pt-ki-'), label:g('pt-kl-'), day:parseInt(g('pt-kd-'), 10), from:g('pt-kf-'), text:g('pt-kt-') }; }); }
+function ptKEditPaint(){ var el = document.getElementById('pt-k-rows'); if(el) el.innerHTML = ptKEditRows(); }
+function ptKEditAdd(){ ptKEditCollect(); if(PT.kEdit.rows.length >= PT_K.max) return; PT.kEdit.rows.push({ icon:'🔔', label:'', day:4, from:'17:00', text:'' }); ptKEditPaint(); var el = document.getElementById('pt-kl-' + (PT.kEdit.rows.length - 1)); if(el) el.focus(); }
+function ptKEditDel(i){ ptKEditCollect(); PT.kEdit.rows.splice(i, 1); ptKEditPaint(); }
+async function ptKEdit(){
+  if(typeof _currentRole === 'undefined' || (_currentRole !== 'admin' && _currentRole !== 'trustee') || typeof blDialog !== 'function') return;
+  await ptKLoad();
+  PT.kEdit = { rows:PT.k.list.map(function(e){ return Object.assign({}, e); }) };
+  var body = '<div class="bl-hint" style="margin-bottom:6px">Shown in the notices at the top of the report page from the time you choose on the evening before, until 12:00 on the collection day. Then it disappears by itself until next week.</div>'
+    + '<button type="button" class="bl-btn" style="width:100%;margin-bottom:4px" onclick="ptKEditAdd()">＋ Add a reminder</button>'
+    + '<div id="pt-k-rows">' + ptKEditRows() + '</div>';
+  var res = await blDialog({ title:'Weekly reminders', body:body, cancel:false, buttons:[{ label:'Save', kind:'pri', value:'save', onClick:ptKEditCollect }, { label:'Cancel', value:false }] });
+  var ed = PT.kEdit; PT.kEdit = null;
+  if(res !== 'save' || !ed) return;
+  var list = ptKClean(ed.rows);
+  try { await sbSetSetting(PT_K.key, { list:list }); await ptKLoad(); ptNRender(); if(typeof blToast === 'function') blToast(list.length ? list.length + ' weekly reminder' + (list.length > 1 ? 's' : '') + ' saved' : 'No weekly reminders', 'ok'); }
+  catch(e){ if(typeof blToast === 'function') blToast('Couldn’t save — try again.', 'err'); }
 }
 
 // ═══ Around us — live local updates under the notices ═══
@@ -13738,7 +13815,7 @@ function ptFreshStart(){
   document.addEventListener('visibilitychange', function(){
     if(document.visibilityState !== 'visible'){ PT.awayAt = Date.now(); return; }
     if(!PT.awayAt || Date.now() - PT.awayAt < 60000 || !document.getElementById('pt-card')) return;
-    PT.awayAt = 0; ptFresh(); ptNLoad().then(ptNRender); ptLLoad().then(ptLRender); ptLoad().then(ptRender);
+    PT.awayAt = 0; ptFresh(); ptKLoad(); ptNLoad().then(ptNRender); ptLLoad().then(ptLRender); ptLoad().then(ptRender);
   });
 }
 
@@ -17794,7 +17871,7 @@ function deleteDuplicates(){
       <div id="set-report-top" style="background:var(--surface2);border:1.5px solid var(--accent-bd,rgba(31,168,152,.5));border-radius:12px;padding:12px 14px">
         <div style="font:700 15px/1.3 var(--sans);color:var(--text)">The report page</div>
         <div style="font:400 12.5px/1.5 var(--sans);color:var(--muted);margin:2px 0 10px">What residents see when they open the report link. Tap one to change it.</div>
-        <div class="set-q-grid"><button type="button" class="set-q" onclick="ptNEdit()"><span class="set-q-i" aria-hidden="true">📢</span><span class="set-q-t"><b>Notices</b><span id="set-q-not">The messages at the very top — add, change or remove</span></span></button><button type="button" class="set-q" onclick="ptLEdit()"><span class="set-q-i" aria-hidden="true">📡</span><span class="set-q-t"><b>Around us</b><span>Live outages, weather warnings, weather and local news</span></span></button><button type="button" class="set-q" onclick="ptCEdit('em')"><span class="set-q-i" aria-hidden="true">🚨</span><span class="set-q-t"><b>Emergency numbers</b><span>Police, ambulance, fire and the rest</span></span></button><button type="button" class="set-q" onclick="ptCEdit('ag')"><span class="set-q-i" aria-hidden="true">📞</span><span class="set-q-t"><b>Managing agent contact numbers</b><span>The numbers residents can call</span></span></button><button type="button" class="set-q" onclick="ptREdit()"><span class="set-q-i" aria-hidden="true">📧</span><span class="set-q-t"><b>Who gets a report</b><span>The managing agent’s people, their titles, and escalation</span></span></button><button type="button" class="set-q" onclick="ptCEdit('cs')"><span class="set-q-i" aria-hidden="true">🏙️</span><span class="set-q-t"><b>City services</b><span>Water, electricity, refuse and other City numbers</span></span></button><button type="button" class="set-q" onclick="ptDEdit()"><span class="set-q-i" aria-hidden="true">📄</span><span class="set-q-t"><b>Documents</b><span>Rules and other documents residents can open</span></span></button><button type="button" class="set-q" onclick="ptWEdit()"><span class="set-q-i" aria-hidden="true">🧾</span><span class="set-q-t"><b>Invoices and billing link</b><span>The link to the managing agent’s billing portal</span></span></button></div>
+        <div class="set-q-grid"><button type="button" class="set-q" onclick="ptNEdit()"><span class="set-q-i" aria-hidden="true">📢</span><span class="set-q-t"><b>Notices</b><span id="set-q-not">The messages at the very top — add, change or remove</span></span></button><button type="button" class="set-q" onclick="ptKEdit()"><span class="set-q-i" aria-hidden="true">🗑️</span><span class="set-q-t"><b>Weekly reminders</b><span>Bins and other collections, shown the evening before</span></span></button><button type="button" class="set-q" onclick="ptLEdit()"><span class="set-q-i" aria-hidden="true">📡</span><span class="set-q-t"><b>Around us</b><span>Live outages, weather warnings, weather and local news</span></span></button><button type="button" class="set-q" onclick="ptCEdit('em')"><span class="set-q-i" aria-hidden="true">🚨</span><span class="set-q-t"><b>Emergency numbers</b><span>Police, ambulance, fire and the rest</span></span></button><button type="button" class="set-q" onclick="ptCEdit('ag')"><span class="set-q-i" aria-hidden="true">📞</span><span class="set-q-t"><b>Managing agent contact numbers</b><span>The numbers residents can call</span></span></button><button type="button" class="set-q" onclick="ptREdit()"><span class="set-q-i" aria-hidden="true">📧</span><span class="set-q-t"><b>Who gets a report</b><span>The managing agent’s people, their titles, and escalation</span></span></button><button type="button" class="set-q" onclick="ptCEdit('cs')"><span class="set-q-i" aria-hidden="true">🏙️</span><span class="set-q-t"><b>City services</b><span>Water, electricity, refuse and other City numbers</span></span></button><button type="button" class="set-q" onclick="ptDEdit()"><span class="set-q-i" aria-hidden="true">📄</span><span class="set-q-t"><b>Documents</b><span>Rules and other documents residents can open</span></span></button><button type="button" class="set-q" onclick="ptWEdit()"><span class="set-q-i" aria-hidden="true">🧾</span><span class="set-q-t"><b>Invoices and billing link</b><span>The link to the managing agent’s billing portal</span></span></button></div>
       </div>
       <!-- What's included -->
       <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">
