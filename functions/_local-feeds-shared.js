@@ -10,9 +10,6 @@
 //   warnings SA Weather Service CAP warnings (RSS + one small XML file per warning, no
 //            key). Kept only while not expired and when an area names our municipality.
 //   weather  Open-Meteo forecast for the complex's coordinates (no key).
-//   traffic  TomTom Traffic Incident Details v5 in a box around the complex. Needs the
-//            Netlify env var TOMTOM_API_KEY (free tier: 2 500 requests a day); skipped
-//            quietly without it.
 //   news     Any RSS/Atom feeds the trustees list (default: Cape Town ETC).
 
 export const DEFAULTS = {
@@ -22,18 +19,16 @@ export const DEFAULTS = {
   suburbs: ["TABLE VIEW", "FLAMINGO VLEI", "BLOUBERG RISE", "PARKLANDS", "SUNNINGDALE", "BAYSIDE"],
   lat: -33.824,
   lon: 18.494,
-  radiusKm: 4,            // traffic box: this far each way from the complex
   warnArea: "Cape Town",  // SAWS warning areas must mention this
   news: ["https://www.capetownetc.com/feed/"],
   newsWords: "",          // optional: only headlines containing one of these words (comma-separated)
-  show: { outages: true, warnings: true, weather: true, traffic: true, news: true },
+  show: { outages: true, warnings: true, weather: true, news: true },
 };
 
 export const SOURCES = {
   outages: { ttl: 10 * 60e3 },
   warnings: { ttl: 15 * 60e3 },
   weather: { ttl: 30 * 60e3 },
-  traffic: { ttl: 10 * 60e3 },
   news: { ttl: 15 * 60e3 },
 };
 
@@ -42,7 +37,6 @@ export const URLS = {
   outagesPlanned: "https://service-alerts.cct-datascience.xyz/v1/coct-service_alerts-current-planned.json",
   sawsRss: "http://caps.weathersa.co.za/Home/RssFeed",
   openMeteo: "https://api.open-meteo.com/v1/forecast",
-  tomtom: "https://api.tomtom.com/traffic/services/5/incidentDetails",
 };
 
 const str = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -64,7 +58,6 @@ export function cleanSettings(v) {
     suburbs: suburbs.length ? suburbs : DEFAULTS.suburbs.slice(),
     lat: num(v.lat, -35, -22, DEFAULTS.lat),
     lon: num(v.lon, 16, 33, DEFAULTS.lon),
-    radiusKm: num(v.radiusKm, 1, 25, DEFAULTS.radiusKm),
     warnArea: str(v.warnArea, 40) || DEFAULTS.warnArea,
     news,
     newsWords: str(v.newsWords, 200),
@@ -173,31 +166,4 @@ export function parseWeather(j) {
     rainChance: d.precipitation_probability_max?.[i], rainMm: d.precipitation_sum?.[i], gusts: d.wind_gusts_10m_max?.[i], uv: d.uv_index_max?.[i], sunset: d.sunset?.[i] || "",
   });
   return { now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m, rain: c.precipitation, day: c.is_day !== 0 }, today: day(0), tomorrow: day(1) };
-}
-
-// ── TomTom traffic incidents ────────────────────────────────────────────────
-const TT_KIND = { 0: "Incident", 1: "Accident", 2: "Fog", 3: "Dangerous conditions", 4: "Rain", 5: "Ice", 6: "Traffic jam", 7: "Lane closed", 8: "Road closed", 9: "Roadworks", 10: "Wind", 11: "Flooding", 14: "Broken-down vehicle" };
-export function tomtomUrl(s, key) {
-  const dLat = s.radiusKm / 111, dLon = s.radiusKm / (111 * Math.cos((s.lat * Math.PI) / 180));
-  const bbox = [s.lon - dLon, s.lat - dLat, s.lon + dLon, s.lat + dLat].map((x) => x.toFixed(5)).join(",");
-  const fields = "{incidents{properties{id,iconCategory,magnitudeOfDelay,events{description},startTime,endTime,from,to,length,delay,roadNumbers}}}";
-  return URLS.tomtom + "?" + new URLSearchParams({ key, bbox, fields, language: "en-GB", timeValidityFilter: "present", categoryFilter: "1,3,6,7,8,9,11,14" });
-}
-export function parseTraffic(j) {
-  const out = [];
-  for (const inc of (j && Array.isArray(j.incidents)) ? j.incidents : []) {
-    const p = inc && inc.properties; if (!p) continue;
-    const cat = Number(p.iconCategory), mag = Number(p.magnitudeOfDelay) || 0;
-    if (cat === 6 && mag < 3) continue;                                    // ordinary slow traffic: only the big jams
-    if (cat === 9 && mag < 2 && !(p.roadNumbers || []).length) continue;  // minor side-street works
-    out.push({
-      id: str(p.id, 80), kind: TT_KIND[cat] || "Incident", cat, severity: mag,
-      what: str((p.events || []).map((e) => e && e.description).filter(Boolean).join(", "), 160),
-      road: str((p.roadNumbers || []).join(", "), 40), from: str(p.from, 80), to: str(p.to, 80),
-      delayMin: p.delay ? Math.round(p.delay / 60) : 0, start: str(p.startTime, 40), end: str(p.endTime, 40),
-    });
-  }
-  const rank = (x) => (x.cat === 1 || x.cat === 8 ? 0 : x.cat === 11 || x.cat === 3 ? 1 : 2);
-  out.sort((a, b) => rank(a) - rank(b) || b.severity - a.severity || b.delayMin - a.delayMin);
-  return out.slice(0, 8);
 }

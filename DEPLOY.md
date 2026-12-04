@@ -70,13 +70,9 @@ Brevo's **IP restriction for API keys must stay OFF** (serverless IPs rotate).
 
 `/api/local-feeds` (functions/local-feeds.js) fills the live box under the
 notices: City of Cape Town outages in our suburbs, SA Weather Service warnings,
-the weather (Open-Meteo), traffic incidents and local news. It caches each
+the weather (Open-Meteo) and local news. It caches each
 source in Netlify Blobs (`local-feeds` store) for 10–30 minutes, so the outside
 services are asked a few times an hour at most. Where and what is set in
 Settings ▸ The report page ▸ **Around us** (settings key `local_feeds`).
 
-| Variable | Value |
-|---|---|
-| `TOMTOM_API_KEY` | Optional. Free key from developer.tomtom.com (2 500 requests a day is plenty). Without it the traffic part is simply left out. |
-
-Everything else needs no key.
+No keys or env vars are needed.

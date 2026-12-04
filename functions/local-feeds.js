@@ -1,11 +1,11 @@
 // functions/local-feeds.js
 // Live local updates under the notices on the report page — City outages near the
-// complex, SA Weather Service warnings, the weather, traffic incidents and local news.
+// complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, settings:{…}, outages, warnings, weather, traffic, news, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, news, errors }
 //
 // Each source is fetched here (never by the page) and kept in Netlify Blobs with its
-// own freshness: outages and traffic 10 min, warnings and news 15 min, weather 30 min.
+// own freshness: outages 10 min, warnings and news 15 min, weather 30 min.
 // The first visitor after that refreshes it; everyone else gets the saved copy, so the
 // outside services are asked at most a few times an hour whatever the traffic. A source
 // that fails keeps showing its last good copy. What is fetched, and for where, is the
@@ -16,7 +16,7 @@ import { getStore } from "@netlify/blobs";
 import { getConfig } from "./_passkey-shared.js";
 import {
   cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, sawsCandidates, parseCap,
-  openMeteoUrl, parseWeather, tomtomUrl, parseTraffic,
+  openMeteoUrl, parseWeather,
 } from "./_local-feeds-shared.js";
 
 export const config = { path: "/api/local-feeds" };
@@ -59,11 +59,6 @@ const FETCHERS = {
       .filter((w) => { const k = w.event + "|" + w.expires; return !seen.has(k) && seen.add(k); }).slice(0, 5);
   },
   async weather(s) { return parseWeather(await get(openMeteoUrl(s))); },
-  async traffic(s) {
-    const key = process.env.TOMTOM_API_KEY;
-    if (!key) return { off: "no-key" };
-    return parseTraffic(await get(tomtomUrl(s, key)));
-  },
   async news(s) {
     if (!s.news.length) return [];
     const got = await Promise.allSettled(s.news.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
