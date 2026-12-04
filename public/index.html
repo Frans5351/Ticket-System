@@ -12653,6 +12653,7 @@ function ptInject(){
       var rest = [], n = hero.nextSibling; while(n){ rest.push(n); n = n.nextSibling; }
       // Order: notices › (trustees: awaiting approval) › Report an issue › Current issues logged › numbers, documents and readings › home-screen hint
       hero.insertAdjacentHTML('afterend', '<div id="pt-notices" style="display:none;margin-bottom:12px"></div>'
+        + '<div id="pt-live" style="display:none;margin-bottom:12px"></div>'
         + ptRowHtml({ id:'pt-report-btn', kind:'report', icon:'📝', title:'Report an issue', sub:'A problem, request or question', controls:'pt-form', onclick:'ptFormToggle()', style:'margin-bottom:10px' })
         + '<div id="pt-form" style="display:none;margin-bottom:14px"></div>'
         + '<div id="pt-card" style="margin-bottom:10px"></div>'
@@ -12677,6 +12678,7 @@ function ptInject(){
     ptDRender(); ptDLoad().then(ptDRender);
     ptWLoad().then(ptWRender);
     ptNLoad().then(ptNRender);
+    ptLLoad().then(ptLRender);
     ptARender(); ptFreshStart();
     var phIn = document.getElementById('pub-photos');
     if(phIn && !document.getElementById('pt-photo-hint')) phIn.insertAdjacentHTML('afterend', '<div id="pt-photo-hint" style="margin-top:8px;font:400 12px/1.5 var(--sans);color:var(--muted)">A trustee may show a photo next to this issue on the list other residents see. Please keep faces, number plates and the inside of your home out of the picture.</div>');
@@ -13481,6 +13483,145 @@ async function ptNEdit(){
   ptEmSettings();
 }
 
+// ═══ Around us — live local updates under the notices ═══
+// City of Cape Town outages in our suburbs (including road closures), SA Weather Service warnings, the
+// weather and local news, from /api/local-feeds (functions/local-feeds.js), which fetches and
+// caches them on the server — the page never calls the outside services itself. Re-read every 5 minutes
+// while the page is open, and when a phone brings the page back. Settings key "local_feeds" holds where
+// and what (trustees: Settings ▸ The report page ▸ Around us). Nothing shows when the server is not there
+// (the standalone file) or the trustees switched it off.
+var PT_L = { key:'local_feeds', every:5 * 60000, C:'#1f6f8b',
+  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, news:true } } };
+PT.l = { data:null, newsOpen:false, timer:0, busy:false };
+async function ptLLoad(){
+  if(!/^https?:$/.test(location.protocol) || PT.l.busy) return PT.l.data;
+  PT.l.busy = true;
+  try { var r = await fetch('/api/local-feeds?prefix=' + encodeURIComponent(ptPrefix()), { cache:'no-store' }); if(r.ok){ var j = await r.json(); if(j && typeof j === 'object') PT.l.data = j; } }
+  catch(e){} finally { PT.l.busy = false; }
+  if(!PT.l.timer) PT.l.timer = setInterval(function(){ if(document.visibilityState === 'visible' && document.getElementById('pt-live')) ptLLoad().then(ptLRender); }, PT_L.every);
+  return PT.l.data;
+}
+function ptLWhen(iso, withDay){
+  var t = Date.parse(iso || ''); if(!t) return '';
+  try {
+    var o = { timeZone:'Africa/Johannesburg', hour:'2-digit', minute:'2-digit', hour12:false };
+    var day = new Date(t).toLocaleDateString('en-CA', { timeZone:'Africa/Johannesburg' });
+    if(withDay !== false && (day !== ptToday() || withDay)) o.weekday = 'short';
+    return new Date(t).toLocaleString('en-ZA', o).replace(',', '');
+  } catch(e){ return ''; }
+}
+function ptLAgo(iso){ var t = Date.parse(iso || ''); if(!t) return ''; var m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : ptLWhen(iso, true); }
+function ptLSky(code, day){
+  code = Number(code);
+  if(code === 0) return [day === false ? '🌙' : '☀️', 'Clear'];
+  if(code === 1) return [day === false ? '🌙' : '🌤️', 'Mostly clear'];
+  if(code === 2) return ['⛅', 'Partly cloudy'];
+  if(code === 3) return ['☁️', 'Cloudy'];
+  if(code === 45 || code === 48) return ['🌫️', 'Fog'];
+  if(code >= 51 && code <= 57) return ['🌦️', 'Drizzle'];
+  if((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ['🌧️', code >= 80 ? 'Showers' : 'Rain'];
+  if(code >= 71 && code <= 77) return ['🌨️', 'Snow'];
+  if(code >= 95) return ['⛈️', 'Thunderstorms'];
+  return ['🌡️', ''];
+}
+function ptLRound(v){ return (v === null || v === undefined || isNaN(v)) ? '–' : Math.round(v); }
+function ptLItem(ic, tone, title, lines){
+  var bg = tone === 'red' ? 'rgba(217,83,79,.09)' : tone === 'amber' ? 'rgba(214,140,18,.10)' : 'rgba(31,111,139,.07)';
+  var bd = tone === 'red' ? 'rgba(217,83,79,.45)' : tone === 'amber' ? 'rgba(214,140,18,.5)' : 'rgba(31,111,139,.3)';
+  return '<div class="pt-l-item" style="display:flex;gap:10px;padding:9px 10px;margin-top:8px;border-radius:10px;border:1px solid ' + bd + ';background:' + bg + '"><span aria-hidden="true" style="flex:none;font-size:18px;line-height:1.3">' + ic + '</span><span style="flex:1;min-width:0"><span style="display:block;font:700 14.5px/1.35 var(--sans);color:var(--text);overflow-wrap:anywhere">' + title + '</span>'
+    + lines.filter(Boolean).map(function(l){ return '<span style="display:block;font:400 13px/1.45 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + l + '</span>'; }).join('') + '</span></div>';
+}
+function ptLRender(){
+  var host = document.getElementById('pt-live'); if(!host) return;
+  var d = PT.l.data, C = PT_L.C;
+  if(!d || !d.on){ host.innerHTML = ''; host.style.display = 'none'; return; }
+  var h = '', alerts = [];
+  // weather warnings first, then outages here
+  (d.warnings || []).forEach(function(w){
+    alerts.push(ptLItem('⚠️', /extreme|severe/i.test(w.severity) ? 'red' : 'amber', 'Weather warning: ' + ptEsc(w.headline || w.event),
+      [ptEsc(w.text), w.advice ? ptEsc(w.advice) : '', w.expires ? 'Until ' + ptEsc(ptLWhen(w.expires, true)) + ' · SA Weather Service' : 'SA Weather Service']));
+  });
+  (d.outages || []).forEach(function(o){
+    var ic = /electric/i.test(o.service) ? '⚡' : /water|sanit/i.test(o.service) ? '💧' : /refuse/i.test(o.service) ? '🗑️' : /road/i.test(o.service) ? '🚧' : '🏙️';
+    var when = o.planned ? (o.start ? 'Planned: ' + ptEsc(ptLWhen(o.start, true)) + (o.end ? ' to ' + ptEsc(ptLWhen(o.end, String(o.end).slice(0, 10) !== String(o.start).slice(0, 10))) : '') : 'Planned')
+                         : (o.start ? 'Since ' + ptEsc(ptLWhen(o.start)) : '') + (o.end ? (o.start ? ' · ' : '') + 'expected back ' + ptEsc(ptLWhen(o.end)) : '');
+    var place = [o.location, String(o.area || '').toLowerCase().replace(/(^|[\s-])([a-z])/g, function(m, a, b){ return a + b.toUpperCase(); })].filter(Boolean).join(', ');
+    alerts.push(ptLItem(ic, o.planned ? '' : 'amber', ptEsc(o.service) + ': ' + ptEsc(o.title), [ptEsc(place), o.text && o.text !== o.title ? ptEsc(o.text) : '', when]));
+  });
+  // weather
+  var w = d.weather;
+  if(w && w.now){
+    var sky = ptLSky(w.now.code, w.now.day), td = w.today || {}, tm = w.tomorrow || {}, tsky = ptLSky(tm.code);
+    var bits = ['Today ' + ptLRound(td.min) + '–' + ptLRound(td.max) + '°', td.rainChance > 0 ? td.rainChance + '% chance of rain' : 'no rain expected', td.gusts ? 'gusts ' + ptLRound(td.gusts) + ' km/h' : '', td.uv >= 8 ? 'UV very high' : ''].filter(Boolean);
+    h += '<div style="display:flex;align-items:center;gap:12px;padding:6px 0 2px">'
+      + '<span aria-hidden="true" style="font-size:30px;line-height:1">' + sky[0] + '</span>'
+      + '<span style="flex:1;min-width:0"><span style="display:block;font:700 17px/1.3 var(--sans);color:var(--text)">' + ptLRound(w.now.temp) + '° ' + ptEsc(sky[1]) + (Math.abs(w.now.feels - w.now.temp) >= 3 ? ' <span style="font-weight:400;font-size:13px;color:var(--muted)">feels like ' + ptLRound(w.now.feels) + '°</span>' : '') + '</span>'
+      + '<span style="display:block;font:400 13px/1.45 var(--sans);color:var(--text2)">' + ptEsc(bits.join(' · ')) + '</span>'
+      + (tm.date ? '<span style="display:block;font:400 12.5px/1.45 var(--sans);color:var(--muted)">Tomorrow ' + ptLRound(tm.min) + '–' + ptLRound(tm.max) + '°, ' + ptEsc((tsky[1] || '').toLowerCase()) + (tm.rainChance >= 30 ? ', ' + tm.rainChance + '% rain' : '') + (tm.gusts >= 60 ? ', windy' : '') + '</span>' : '')
+      + '</span></div>';
+    if(td.gusts >= 60 && !(d.warnings || []).length) alerts.unshift(ptLItem('💨', 'amber', 'Strong wind today', ['Gusts up to ' + ptLRound(td.gusts) + ' km/h — secure bins, washing and anything loose on balconies.']));
+  }
+  if(alerts.length) h += alerts.join('');
+  else {
+    var checked = [d.outages ? 'outages' : '', d.warnings ? 'weather warnings' : ''].filter(Boolean);
+    if(checked.length) h += '<div style="margin-top:8px;font:400 13px/1.5 var(--sans);color:var(--text2)"><span aria-hidden="true">✓ </span>No ' + checked.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' near us right now.</div>';
+  }
+  // local news
+  var news = d.news || [];
+  if(news.length){
+    var open = PT.l.newsOpen, shown = open ? news : news.slice(0, 3);
+    h += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(31,111,139,.22)"><div style="font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + ';margin-bottom:2px"><span aria-hidden="true">📰 </span>Local news</div>'
+      + shown.map(function(n){
+          var fresh = n.at && Date.now() - Date.parse(n.at) < 2 * 3600e3;
+          return '<a href="' + ptEsc(n.link) + '" target="_blank" rel="noopener" class="pt-l-news" style="display:block;padding:8px 0;min-height:44px;box-sizing:border-box;text-decoration:none;color:var(--text);border-top:1px solid var(--border2)">'
+            + '<span style="display:block;font:600 14px/1.4 var(--sans);overflow-wrap:anywhere">' + (fresh ? '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:99px;background:' + C + ';color:#fff;font:700 10.5px/1.6 var(--sans);vertical-align:1px">NEW</span>' : '') + ptEsc(n.title) + '</span>'
+            + '<span style="display:block;font:400 12px var(--sans);color:var(--muted)">' + ptEsc([n.source, ptLAgo(n.at)].filter(Boolean).join(' · ')) + '</span></a>';
+        }).join('')
+      + (news.length > 3 ? '<button type="button" onclick="PT.l.newsOpen=!PT.l.newsOpen;ptLRender()" aria-expanded="' + open + '" style="width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">' + (open ? 'Show fewer' : 'More local news (' + (news.length - 3) + ')') + '</button>' : '')
+      + '</div>';
+  }
+  if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
+  var src = [d.outages ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
+  host.style.display = '';
+  host.innerHTML = '<div role="region" aria-label="Around ' + ptEsc(d.area || 'us') + '" style="padding:12px 14px 12px 16px;border-radius:14px;border:1.5px solid rgba(31,111,139,.35);border-left:5px solid ' + C + ';background:rgba(31,111,139,.05);font-family:var(--sans);color:var(--text2)">'
+    + '<div style="display:flex;align-items:baseline;gap:8px;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '"><span style="flex:1"><span aria-hidden="true">📡 </span>Around ' + ptEsc(d.area || 'us') + '</span><span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">Live · ' + ptEsc(ptLWhen(d.at)) + '</span></div>'
+    + h
+    + (src.length ? '<div style="margin-top:8px;font:400 11px/1.4 var(--sans);color:var(--muted)">From ' + ptEsc(src.join(', ')) + '. Updated every 10–15 minutes.' + ((d.errors || []).length ? ' Some updates could not be reached just now and show the last copy.' : '') + '</div>' : '')
+    + '</div>';
+}
+// ── Settings (admin or trustee): where, and what to show ──
+async function ptLEdit(){
+  if(typeof _currentRole === 'undefined' || (_currentRole !== 'admin' && _currentRole !== 'trustee') || typeof blDialog !== 'function') return;
+  var v = null; try { v = await sbGetSetting(PT_L.key); if(typeof v === 'string') v = JSON.parse(v); } catch(e){ v = null; }
+  var D = PT_L.def; v = Object.assign({}, D, v && typeof v === 'object' ? v : {}); var show = Object.assign({}, D.show, v.show || {});
+  var inCss = 'width:100%;padding:9px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 15px var(--sans);outline:none;box-sizing:border-box;min-height:44px';
+  var lab = function(id, t, inner, hint){ return '<label for="' + id + '" style="display:block;margin-top:10px;font:600 13px var(--sans);color:var(--text2)">' + t + inner + (hint ? '<span style="display:block;font:400 12px/1.45 var(--sans);color:var(--muted);margin-top:3px">' + hint + '</span>' : '') + '</label>'; };
+  var tick = function(k, t){ return '<label style="display:flex;align-items:center;gap:10px;min-height:40px;font:400 14px var(--sans);color:var(--text2)"><input type="checkbox" id="pt-l-s-' + k + '"' + (show[k] !== false ? ' checked' : '') + ' style="width:20px;height:20px">' + t + '</label>'; };
+  var body = '<div class="bl-hint" style="margin-bottom:6px">A live box under the notices on the report page: City outages in our suburbs, weather warnings, the weather and local news. It refreshes by itself every 10–15 minutes.</div>'
+    + '<label style="display:flex;align-items:center;gap:10px;min-height:44px;font:700 14.5px var(--sans);color:var(--text)"><input type="checkbox" id="pt-l-on"' + (v.on !== false ? ' checked' : '') + ' style="width:20px;height:20px">Show “Around us” on the report page</label>'
+    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('news', '📰 Local news') + '</div>'
+    + lab('pt-l-area', 'Name of the area', '<input id="pt-l-area" maxlength="40" value="' + ptEsc(v.area) + '" style="' + inCss + ';margin-top:4px">', 'Shown as “Around …”.')
+    + lab('pt-l-sub', 'Suburbs that count as ours', '<textarea id="pt-l-sub" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.suburbs || []).join(', ')) + '</textarea>', 'City outages are shown only for these suburbs, spelt as the City does. Separate with commas.')
+    + '<div style="display:flex;gap:8px">' + lab('pt-l-lat', 'Latitude', '<input id="pt-l-lat" inputmode="decimal" value="' + ptEsc(v.lat) + '" style="' + inCss + ';margin-top:4px">') + lab('pt-l-lon', 'Longitude', '<input id="pt-l-lon" inputmode="decimal" value="' + ptEsc(v.lon) + '" style="' + inCss + ';margin-top:4px">') + '</div>'
+    + '<div class="bl-hint" style="margin-top:3px">Where the complex is, for the weather. On Google Maps, press and hold the building and copy the two numbers.</div>'
+    + lab('pt-l-warn', 'Weather warnings for', '<input id="pt-l-warn" maxlength="40" value="' + ptEsc(v.warnArea) + '" style="' + inCss + ';margin-top:4px">', 'Only warnings whose area mentions this are shown.')
+    + lab('pt-l-news', 'News feeds', '<textarea id="pt-l-news" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.news || []).join('\n')) + '</textarea>', 'One RSS feed address per line (up to 5).')
+    + lab('pt-l-words', 'Only news mentioning (optional)', '<input id="pt-l-words" maxlength="200" placeholder="e.g. Table View, Blouberg, Milnerton" value="' + ptEsc(v.newsWords || '') + '" style="' + inCss + ';margin-top:4px">', 'Leave empty for all Cape Town headlines.');
+  var got = null;
+  var collect = function(){
+    var g = function(id){ var el = document.getElementById(id); return el ? el.value : ''; }, c = function(id){ var el = document.getElementById(id); return !!(el && el.checked); };
+    got = { on:c('pt-l-on'), area:g('pt-l-area').trim(), suburbs:g('pt-l-sub').split(/[,\n]/).map(function(s){ return s.trim().toUpperCase(); }).filter(Boolean).slice(0, 20),
+      lat:parseFloat(g('pt-l-lat')), lon:parseFloat(g('pt-l-lon')), warnArea:g('pt-l-warn').trim(),
+      news:g('pt-l-news').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 5), newsWords:g('pt-l-words').trim(),
+      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), news:c('pt-l-s-news') } };
+    if(isNaN(got.lat) || isNaN(got.lon)){ got.lat = D.lat; got.lon = D.lon; }
+  };
+  var res = await blDialog({ title:'Around us', body:body, cancel:false, buttons:[{ label:'Save', kind:'pri', value:'save', onClick:collect }, { label:'Cancel', value:false }] });
+  if(res !== 'save' || !got) return;
+  try { await sbSetSetting(PT_L.key, got); if(typeof blToast === 'function') blToast(got.on ? 'Saved — the report page shows it within a minute or two' : 'Saved — “Around us” is hidden', 'ok'); }
+  catch(e){ if(typeof blToast === 'function') blToast('Couldn’t save — try again.', 'err'); }
+}
+
 // ═══ "Add to home screen" — the report page as an app ═══
 // The site ships a web-app manifest and icons (public/manifest.json, app-icon-*.png), so a
 // phone can keep the report page as a "Park Manor" icon that opens full-screen. Nothing is installed
@@ -13597,7 +13738,7 @@ function ptFreshStart(){
   document.addEventListener('visibilitychange', function(){
     if(document.visibilityState !== 'visible'){ PT.awayAt = Date.now(); return; }
     if(!PT.awayAt || Date.now() - PT.awayAt < 60000 || !document.getElementById('pt-card')) return;
-    PT.awayAt = 0; ptFresh(); ptNLoad().then(ptNRender); ptLoad().then(ptRender);
+    PT.awayAt = 0; ptFresh(); ptNLoad().then(ptNRender); ptLLoad().then(ptLRender); ptLoad().then(ptRender);
   });
 }
 
@@ -17860,7 +18001,7 @@ function deleteDuplicates(){
       <div id="set-report-top" style="background:var(--surface2);border:1.5px solid var(--accent-bd,rgba(31,168,152,.5));border-radius:12px;padding:12px 14px">
         <div style="font:700 15px/1.3 var(--sans);color:var(--text)">The report page</div>
         <div style="font:400 12.5px/1.5 var(--sans);color:var(--muted);margin:2px 0 10px">What residents see when they open the report link. Tap one to change it.</div>
-        <div class="set-q-grid"><button type="button" class="set-q" onclick="ptNEdit()"><span class="set-q-i" aria-hidden="true">📢</span><span class="set-q-t"><b>Notices</b><span id="set-q-not">The messages at the very top — add, change or remove</span></span></button><button type="button" class="set-q" onclick="ptCEdit('em')"><span class="set-q-i" aria-hidden="true">🚨</span><span class="set-q-t"><b>Emergency numbers</b><span>Police, ambulance, fire and the rest</span></span></button><button type="button" class="set-q" onclick="ptCEdit('ag')"><span class="set-q-i" aria-hidden="true">📞</span><span class="set-q-t"><b>Managing agent contact numbers</b><span>The numbers residents can call</span></span></button><button type="button" class="set-q" onclick="ptREdit()"><span class="set-q-i" aria-hidden="true">📧</span><span class="set-q-t"><b>Who gets a report</b><span>The managing agent’s people, their titles, and escalation</span></span></button><button type="button" class="set-q" onclick="ptCEdit('cs')"><span class="set-q-i" aria-hidden="true">🏙️</span><span class="set-q-t"><b>City services</b><span>Water, electricity, refuse and other City numbers</span></span></button><button type="button" class="set-q" onclick="ptDEdit()"><span class="set-q-i" aria-hidden="true">📄</span><span class="set-q-t"><b>Documents</b><span>Rules and other documents residents can open</span></span></button><button type="button" class="set-q" onclick="ptWEdit()"><span class="set-q-i" aria-hidden="true">🧾</span><span class="set-q-t"><b>Invoices and billing link</b><span>The link to the managing agent’s billing portal</span></span></button></div>
+        <div class="set-q-grid"><button type="button" class="set-q" onclick="ptNEdit()"><span class="set-q-i" aria-hidden="true">📢</span><span class="set-q-t"><b>Notices</b><span id="set-q-not">The messages at the very top — add, change or remove</span></span></button><button type="button" class="set-q" onclick="ptLEdit()"><span class="set-q-i" aria-hidden="true">📡</span><span class="set-q-t"><b>Around us</b><span>Live outages, weather warnings, weather and local news</span></span></button><button type="button" class="set-q" onclick="ptCEdit('em')"><span class="set-q-i" aria-hidden="true">🚨</span><span class="set-q-t"><b>Emergency numbers</b><span>Police, ambulance, fire and the rest</span></span></button><button type="button" class="set-q" onclick="ptCEdit('ag')"><span class="set-q-i" aria-hidden="true">📞</span><span class="set-q-t"><b>Managing agent contact numbers</b><span>The numbers residents can call</span></span></button><button type="button" class="set-q" onclick="ptREdit()"><span class="set-q-i" aria-hidden="true">📧</span><span class="set-q-t"><b>Who gets a report</b><span>The managing agent’s people, their titles, and escalation</span></span></button><button type="button" class="set-q" onclick="ptCEdit('cs')"><span class="set-q-i" aria-hidden="true">🏙️</span><span class="set-q-t"><b>City services</b><span>Water, electricity, refuse and other City numbers</span></span></button><button type="button" class="set-q" onclick="ptDEdit()"><span class="set-q-i" aria-hidden="true">📄</span><span class="set-q-t"><b>Documents</b><span>Rules and other documents residents can open</span></span></button><button type="button" class="set-q" onclick="ptWEdit()"><span class="set-q-i" aria-hidden="true">🧾</span><span class="set-q-t"><b>Invoices and billing link</b><span>The link to the managing agent’s billing portal</span></span></button></div>
       </div>
       <!-- What's included -->
       <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">

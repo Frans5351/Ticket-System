@@ -1,0 +1,120 @@
+// functions/local-feeds.js
+// Live local updates under the notices on the report page — City outages near the
+// complex, SA Weather Service warnings, the weather and local news.
+//
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, news, errors }
+//
+// Each source is fetched here (never by the page) and kept in Netlify Blobs with its
+// own freshness: outages 10 min, warnings and news 15 min, weather 30 min.
+// The first visitor after that refreshes it; everyone else gets the saved copy, so the
+// outside services are asked at most a few times an hour whatever the traffic. A source
+// that fails keeps showing its last good copy. What is fetched, and for where, is the
+// settings row "local_feeds" (trustees edit it in Settings ▸ The report page ▸ Around us);
+// see _local-feeds-shared.js for the sources and defaults.
+
+import { getStore } from "@netlify/blobs";
+import { getConfig } from "./_passkey-shared.js";
+import {
+  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, sawsCandidates, parseCap,
+  openMeteoUrl, parseWeather,
+} from "./_local-feeds-shared.js";
+
+export const config = { path: "/api/local-feeds" };
+
+const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwYWdjbXpobG5ndHF2cnlkenZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1MTA1OTgsImV4cCI6MjA5NDA4NjU5OH0.TfRrz2iUPFm7AUL55BRNJtyhNl--s8yBbtejcD9yjPU";
+const UA = "ParkManorNoticeBoard/1.0";
+const TIMEOUT_MS = 5000;
+let budget = TIMEOUT_MS;       // per request; the scheduled refresh allows longer
+
+async function get(url, kind = "json") {
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: kind === "json" ? "application/json" : "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(budget) });
+  if (!r.ok) throw new Error(new URL(url).hostname + " " + r.status);
+  return kind === "json" ? r.json() : r.text();
+}
+
+async function loadSettings(prefix) {
+  const cfg = getConfig(), key = cfg.supaServiceKey || ANON_KEY;
+  try {
+    const r = await fetch(cfg.supaUrl + "/rest/v1/settings?select=value&key=eq." + encodeURIComponent(prefix + "local_feeds"), { headers: { apikey: key, Authorization: "Bearer " + key, Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!r.ok) return cleanSettings(null);
+    const rows = await r.json();
+    let v = rows && rows[0] ? rows[0].value : null;
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
+    return cleanSettings(v);
+  } catch { return cleanSettings(null); }
+}
+
+const FETCHERS = {
+  async outages(s) {
+    const lists = await Promise.allSettled([get(URLS.outagesUnplanned), get(URLS.outagesPlanned)]);
+    if (lists.every((x) => x.status === "rejected")) throw lists[0].reason;
+    return parseOutages([].concat(...lists.map((x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value : []))), s.suburbs);
+  },
+  async warnings(s) {
+    const rss = await get(URLS.sawsRss.replace(/^http:/, "https:"), "text").catch(() => get(URLS.sawsRss, "text"));
+    const links = sawsCandidates(rss);
+    const caps = await Promise.allSettled(links.map((l) => get(l.replace(/^http:/, "https:"), "text").catch(() => get(l, "text")).then((x) => parseCap(x, s.warnArea, Date.now(), l))));
+    const seen = new Set();
+    return caps.filter((x) => x.status === "fulfilled" && x.value).map((x) => x.value)
+      .filter((w) => { const k = w.event + "|" + w.expires; return !seen.has(k) && seen.add(k); }).slice(0, 5);
+  },
+  async weather(s) { return parseWeather(await get(openMeteoUrl(s))); },
+  async news(s) {
+    if (!s.news.length) return [];
+    const got = await Promise.allSettled(s.news.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
+    if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+    return pickNews(got.filter((x) => x.status === "fulfilled").map((x) => x.value), s.newsWords);
+  },
+};
+
+// Bring the cached copy for one scheme up to date (only the sources that are due) and return it.
+export async function refresh(prefix, opts = {}) {
+  const s = await loadSettings(prefix);
+  if (!s.on) return { s, cache: null };
+  const store = getStore("local-feeds"), key = "cache:" + (prefix || "_");
+  const sig = JSON.stringify(s);
+  let cache = null;
+  try { cache = await store.get(key, { type: "json" }); } catch { cache = null; }
+  if (!cache || cache.sig !== sig) cache = { sig, src: {} };       // settings changed: start again
+
+  const now = Date.now(), early = opts.early || 0;
+  const todo = Object.keys(FETCHERS).filter((k) => s.show[k] && (!cache.src[k] || now - (cache.src[k].at || 0) > SOURCES[k].ttl - early));
+  if (todo.length) {
+    budget = opts.timeoutMs || TIMEOUT_MS;
+    const res = await Promise.allSettled(todo.map((k) => FETCHERS[k](s)));
+    todo.forEach((k, i) => {
+      const prev = cache.src[k] || {};
+      if (res[i].status === "fulfilled") cache.src[k] = { at: now, ok: now, data: res[i].value };
+      else {
+        const why = String((res[i].reason && (res[i].reason.name === "TimeoutError" ? "timed out" : res[i].reason.message)) || res[i].reason).slice(0, 80);
+        console.warn("local-feeds", k, why);
+        cache.src[k] = { at: now - SOURCES[k].ttl + 2 * 60e3, ok: prev.ok || 0, data: prev.data ?? null, err: why };   // try again in 2 minutes
+      }
+    });
+    try { await store.setJSON(key, cache); } catch (e) { console.warn("local-feeds save", e && e.message); }
+  }
+  return { s, cache };
+}
+
+export default async function handler(req) {
+  const url = new URL(req.url);
+  const prefix = url.searchParams.get("prefix") || "";
+  if (!/^([\w-]{1,40}:)?$/.test(prefix)) return json({ error: "bad prefix" }, 400);
+  const { s, cache } = await refresh(prefix);
+  if (!cache) return json({ on: false, area: s.area });
+  const out = { on: true, at: new Date().toISOString(), area: s.area, lat: s.lat, lon: s.lon, errors: [] };
+  for (const k of Object.keys(FETCHERS)) {
+    const c = s.show[k] ? cache.src[k] : null;
+    out[k] = c ? c.data : null;
+    if (c) out[k + "At"] = c.ok ? new Date(c.ok).toISOString() : "";
+    if (c && c.err) out.errors.push(k + ": " + c.err);
+  }
+  return json(out);
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" },
+  });
+}
