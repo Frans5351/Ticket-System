@@ -12651,7 +12651,7 @@ function ptInject(){
       // (the form — steps 1–5 and the Send button — opens underneath it) · water / electricity readings ·
       // and the list of current issues, which is always visible.
       var rest = [], n = hero.nextSibling; while(n){ rest.push(n); n = n.nextSibling; }
-      // Order: notices › (trustees: awaiting approval) › Report an issue › Current issues logged › numbers, documents and readings › home-screen hint
+      // Order: notices › Around us › (trustees: awaiting approval) › Report an issue › Current issues logged › numbers, documents and readings › home-screen hint
       hero.insertAdjacentHTML('afterend', '<div id="pt-notices" style="display:none;margin-bottom:12px"></div>'
         + '<div id="pt-live" style="display:none;margin-bottom:12px"></div>'
         + ptRowHtml({ id:'pt-report-btn', kind:'report', icon:'📝', title:'Report an issue', sub:'A problem, request or question', controls:'pt-form', onclick:'ptFormToggle()', style:'margin-bottom:10px' })
@@ -14052,14 +14052,14 @@ function taStyle(){
     + '.ta-login input{width:100%;min-height:46px;padding:10px 12px;box-sizing:border-box;border:1px solid var(--border2);border-radius:10px;background:var(--surface2);color:var(--text);font:400 16px var(--sans);outline:none}.ta-login .err{min-height:18px;margin-top:8px;font:500 13px var(--sans);color:var(--red,#d9534f)}';
   document.head.appendChild(s);
 }
-// The boxes this needs on the landing: the Approvals row under the notices, and a quiet sign-in line at the bottom.
+// The boxes this needs on the landing: the Approvals row under the notices and the "Around us" box, and a quiet sign-in line at the bottom.
 function taMount(){
   if(taEl('ta-box')) return true;
   if(taInTracker()){ taStyle(); try { if(typeof ptStyle === 'function') ptStyle(); } catch(e){}
     taEl('ticket-list').insertAdjacentHTML('beforebegin', '<div id="ta-box" class="ta-in-tracker" style="display:none"></div><div id="ta-signin" style="display:none"></div>'); return true; }
   var em = taEl('pt-notices'), inst = taEl('pt-install'); if(!em || !inst) return false;      // right under the notices: the first thing a signed-in trustee sees
   taStyle();
-  em.insertAdjacentHTML('afterend', '<div id="ta-box" style="display:none;margin-bottom:10px"></div>');
+  (taEl('pt-live') || em).insertAdjacentHTML('afterend', '<div id="ta-box" style="display:none;margin-bottom:10px"></div>');      // order: notices › Around us › Approvals
   (taEl('pt-share-page') || inst).insertAdjacentHTML('afterend', '<div id="ta-signin"></div>');      // under the share link, which sits under the home-screen hint
   return true;
 }
