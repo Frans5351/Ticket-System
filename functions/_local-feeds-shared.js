@@ -11,6 +11,13 @@
 //            key). Kept only while not expired and when an area names our municipality.
 //   weather  Open-Meteo forecast for the complex's coordinates (no key).
 //   news     Any RSS/Atom feeds the trustees list (default: Cape Town ETC).
+//   water    City of Cape Town dam storage (the "This week's dam levels" page) and the restriction
+//            level the City's "Water restrictions explained" page names (no key). The do's and
+//            don'ts for each level are the trustees' own text in settings (default: Level 1, Dec 2026).
+//   localNews  Stories about our own area: Google News and Bing News searches for Table View,
+//            Blouberg and the suburbs around (no key), plus any story in the feeds above,
+//            kept only when it names one of the local words. Goes back 3 weeks, since
+//            local stories are fewer.
 
 export const DEFAULTS = {
   on: true,
@@ -22,13 +29,37 @@ export const DEFAULTS = {
   warnArea: "Cape Town",  // SAWS warning areas must mention this
   news: ["https://www.capetownetc.com/feed/"],
   newsWords: "",          // optional: only headlines containing one of these words (comma-separated)
-  show: { outages: true, warnings: true, weather: true, news: true },
+  // The do's and don'ts the trustees keep up to date (City of Cape Town Level 1, from 1 Dec 2026)
+  waterRules: {
+    level: "Level 1",
+    days: [2, 6],          // garden watering days (0 Sunday … 6 Saturday)
+    can: [
+      "Water the garden on Tuesdays and Saturdays only, before 09:00 or after 18:00, for up to one hour",
+      "Wash cars with a bucket, or a high-pressure, low-volume spray",
+      "Keep to about 85 litres per person per day, and cut your use by at least 10%",
+    ],
+    cant: [
+      "No garden watering with municipal water between 09:00 and 18:00, or on other days",
+      "No hosing down driveways, paving or pavements",
+      "No leaving the pool uncovered when it is not in use",
+    ],
+  },
+  localFeeds: [
+    "https://news.google.com/rss/search?q=%22Table%20View%22%20OR%20Tableview%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20%22Big%20Bay%22%20OR%20Melkbosstrand%20OR%20Milnerton%20%22Cape%20Town%22%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://www.bing.com/news/search?q=%22Table+View%22+Cape+Town&format=rss",
+    "https://www.bing.com/news/search?q=Blouberg+Cape+Town&format=rss",
+  ],
+  localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Dunoon, Marine Drive, Otto du Plessis",
+  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, news: true },
 };
 
 export const SOURCES = {
   outages: { ttl: 10 * 60e3 },
   warnings: { ttl: 15 * 60e3 },
   weather: { ttl: 30 * 60e3 },
+  water: { ttl: 3 * 3600e3 },
+  localNews: { ttl: 15 * 60e3 },
   news: { ttl: 15 * 60e3 },
 };
 
@@ -36,6 +67,8 @@ export const URLS = {
   outagesUnplanned: "https://service-alerts.cct-datascience.xyz/v1/coct-service_alerts-current-unplanned.json",
   outagesPlanned: "https://service-alerts.cct-datascience.xyz/v1/coct-service_alerts-current-planned.json",
   sawsRss: "http://caps.weathersa.co.za/Home/RssFeed",
+  damLevels: "https://www.capetown.gov.za/Family%20and%20home/residential-utility-services/residential-water-and-sanitation-services/this-weeks-dam-levels",
+  restrictions: "https://www.capetown.gov.za/family-and-home/greener-living/water-wise-in-the-home/water-restrictions-explained/",
   openMeteo: "https://api.open-meteo.com/v1/forecast",
 };
 
@@ -43,6 +76,14 @@ const str = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u
 const num = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : d; };
 const httpUrl = (u) => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; } };
 export const normName = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+
+function cleanWater(w) {
+  const D = DEFAULTS.waterRules;
+  if (!w || typeof w !== "object") return JSON.parse(JSON.stringify(D));
+  const lines = (x) => (Array.isArray(x) ? x : String(x || "").split("\n")).map((l) => str(l, 160)).filter(Boolean).slice(0, 10);
+  const days = (Array.isArray(w.days) ? w.days : []).map(Number).filter((d) => d >= 0 && d <= 6);
+  return { level: str(w.level, 30), days: [...new Set(days)].sort(), can: lines(w.can), cant: lines(w.cant) };
+}
 
 // The trustees' saved settings ("local_feeds"), made safe and filled in with defaults.
 export function cleanSettings(v) {
@@ -61,6 +102,9 @@ export function cleanSettings(v) {
     warnArea: str(v.warnArea, 40) || DEFAULTS.warnArea,
     news,
     newsWords: str(v.newsWords, 200),
+    waterRules: cleanWater(v.waterRules),
+    localFeeds: "localFeeds" in v ? list(v.localFeeds, 6, httpUrl) : DEFAULTS.localFeeds.slice(),
+    localWords: str(v.localWords, 400) || DEFAULTS.localWords,
     show,
   };
 }
@@ -109,9 +153,12 @@ export function parseFeed(xml, source = "") {
     let link = decode(tag(raw, "link")).trim();
     if (!link) { const m = /<link[^>]*href="([^"]+)"/i.exec(raw); if (m) link = decode(m[1]); }
     const when = Date.parse(decode(tag(raw, "pubDate") || tag(raw, "published") || tag(raw, "updated") || tag(raw, "date")).trim()) || 0;
-    const title = str(decode(tag(raw, "title")), 200);
+    let title = str(decode(tag(raw, "title")), 200);
+    const src = str(decode(tag(raw, "source")), 60);                                      // Google News <source>, Bing <News:Source>
+    if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3)).trim();
     if (!title || !httpUrl(link)) continue;
-    items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: channelTitle, text: str(decode(tag(raw, "description") || tag(raw, "summary")), 220) });
+    const text = /news\.google\./i.test(link) ? "" : str(decode(tag(raw, "description") || tag(raw, "summary")), 220);   // Google's description is only the headline again
+    items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: src || channelTitle, text });
   }
   return items;
 }
@@ -166,4 +213,42 @@ export function parseWeather(j) {
     rainChance: d.precipitation_probability_max?.[i], rainMm: d.precipitation_sum?.[i], gusts: d.wind_gusts_10m_max?.[i], uv: d.uv_index_max?.[i], sunset: d.sunset?.[i] || "",
   });
   return { now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m, rain: c.precipitation, day: c.is_day !== 0 }, today: day(0), tomorrow: day(1) };
+}
+
+// ── Our own area's news ─────────────────────────────────────────────────────
+export function localWordsRe(words) {
+  const ws = String(words || "").split(",").map((w) => w.trim()).filter(Boolean)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]*"));
+  return ws.length ? new RegExp("(^|[^a-z])(" + ws.join("|") + ")($|[^a-z])", "i") : null;
+}
+export function pickLocal(lists, words, now = Date.now()) {
+  const re = localWordsRe(words); if (!re) return [];
+  const seenL = new Set(), seenT = new Set();
+  return [].concat(...lists)
+    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .filter((n) => { const t = normName(n.title).slice(0, 60); if (seenL.has(n.link) || seenT.has(t)) return false; seenL.add(n.link); seenT.add(t); return true; })
+    .slice(0, 15);
+}
+
+// ── Water: dam levels and the restriction level, read off the City's own pages ───────
+const pageText = (html) => decode(String(html || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<\/(td|th|tr|p|div|h\d|li)>/gi, " | ")).replace(/\s+/g, " ");
+export function parseDams(html) {
+  const t = pageText(html);
+  const m = /%\s*Storage[\s|]*([\d]{1,3}(?:[.,]\d)?)/i.exec(t);
+  if (!m) return null;
+  const pct = parseFloat(m[1].replace(",", "."));
+  if (!(pct >= 0 && pct <= 110)) return null;
+  const d = /Current Dam Water Levels\s*-\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(t);
+  const wk = /Weekly levels[\s\S]{0,400}?Total Stored Ml[\s|]*([\d ]{3,12}?)\s*\|[\s|]*([\d ]{3,12}?)\s*\|/i.exec(t);
+  const num = (x) => parseInt(String(x).replace(/\D/g, ""), 10) || 0;
+  return {
+    pct, date: d ? d[3] + "-" + d[2].padStart(2, "0") + "-" + d[1].padStart(2, "0") : "",
+    trend: wk && num(wk[1]) && num(wk[2]) ? (num(wk[1]) < num(wk[2]) ? "down" : num(wk[1]) > num(wk[2]) ? "up" : "same") : "",
+  };
+}
+export function parseRestrictionLevel(html) {
+  const t = pageText(html);
+  const m = /Level\s*([0-9]{1,2}[A-Ba-b]?)\s+water restrictions[^.|]{0,80}?(?:in place|apply|applies|effect|from)/i.exec(t) || /(?:currently|now) on Level\s*([0-9]{1,2}[A-Ba-b]?)/i.exec(t);
+  return m ? "Level " + m[1].toUpperCase() : "";
 }
