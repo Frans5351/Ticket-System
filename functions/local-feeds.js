@@ -2,7 +2,7 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, localNews, news, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, news, errors }
 //
 // Each source is fetched here (never by the page) and kept in Netlify Blobs with its
 // own freshness: outages 10 min, warnings and news 15 min, weather 30 min.
@@ -15,7 +15,7 @@
 import { getStore } from "@netlify/blobs";
 import { getConfig } from "./_passkey-shared.js";
 import {
-  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, sawsCandidates, parseCap,
+  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
   openMeteoUrl, parseWeather,
 } from "./_local-feeds-shared.js";
 
@@ -59,6 +59,11 @@ const FETCHERS = {
       .filter((w) => { const k = w.event + "|" + w.expires; return !seen.has(k) && seen.add(k); }).slice(0, 5);
   },
   async weather(s) { return parseWeather(await get(openMeteoUrl(s))); },
+  async water() {
+    const [dams, lvl] = await Promise.allSettled([get(URLS.damLevels, "text"), get(URLS.restrictions, "text")]);
+    if (dams.status === "rejected" && lvl.status === "rejected") throw dams.reason;
+    return { dams: dams.status === "fulfilled" ? parseDams(dams.value) : null, level: lvl.status === "fulfilled" ? parseRestrictionLevel(lvl.value) : "" };
+  },
   async localNews(s) {
     const urls = s.localFeeds.concat(s.news);
     if (!urls.length) return [];
@@ -109,7 +114,7 @@ export default async function handler(req) {
   if (!/^([\w-]{1,40}:)?$/.test(prefix)) return json({ error: "bad prefix" }, 400);
   const { s, cache } = await refresh(prefix);
   if (!cache) return json({ on: false, area: s.area });
-  const out = { on: true, at: new Date().toISOString(), area: s.area, lat: s.lat, lon: s.lon, errors: [] };
+  const out = { on: true, at: new Date().toISOString(), area: s.area, lat: s.lat, lon: s.lon, waterRules: s.show.water ? s.waterRules : null, errors: [] };
   for (const k of Object.keys(FETCHERS)) {
     const c = s.show[k] ? cache.src[k] : null;
     out[k] = c ? c.data : null;

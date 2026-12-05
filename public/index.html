@@ -13568,7 +13568,7 @@ async function ptKEdit(){
 // and what (trustees: Settings ▸ The report page ▸ Around us). Nothing shows when the server is not there
 // (the standalone file) or the trustees switched it off.
 var PT_L = { key:'local_feeds', every:5 * 60000, C:'#1f6f8b',
-  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, localNews:true, news:true } } };
+  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, water:true, localNews:true, news:true } } };
 PT.l = { data:null, newsOpen:{}, timer:0, busy:false };
 async function ptLLoad(){
   if(!/^https?:$/.test(location.protocol) || PT.l.busy) return PT.l.data;
@@ -13607,6 +13607,28 @@ function ptLItem(ic, tone, title, lines){
   var bd = tone === 'red' ? 'rgba(217,83,79,.45)' : tone === 'amber' ? 'rgba(214,140,18,.5)' : 'rgba(31,111,139,.3)';
   return '<div class="pt-l-item" style="display:flex;gap:10px;padding:9px 10px;margin-top:8px;border-radius:10px;border:1px solid ' + bd + ';background:' + bg + '"><span aria-hidden="true" style="flex:none;font-size:18px;line-height:1.3">' + ic + '</span><span style="flex:1;min-width:0"><span style="display:block;font:700 14.5px/1.35 var(--sans);color:var(--text);overflow-wrap:anywhere">' + title + '</span>'
     + lines.filter(Boolean).map(function(l){ return '<span style="display:block;font:400 13px/1.45 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + l + '</span>'; }).join('') + '</span></div>';
+}
+function ptLWaterHtml(d){
+  var r = d.waterRules, w = d.water || {}; if(!r) return '';
+  var C = PT_L.C, dams = w.dams, cityLevel = w.level || '', level = cityLevel || r.level || '';
+  if(!level && !dams && !(r.can || []).length && !(r.cant || []).length) return '';
+  var stale = cityLevel && r.level && cityLevel.toLowerCase() !== r.level.toLowerCase();
+  var n = ptKNow(), days = r.days || [], DN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var today = days.length ? (days.indexOf(n.wd) >= 0 ? 'Today (' + DN[n.wd] + ') is a garden-watering day — before 09:00 or after 18:00.' : 'No garden watering today. Watering days: ' + days.map(function(x){ return DN[x]; }).join(' and ') + '.') : '';
+  var open = !!(PT.l.newsOpen && PT.l.newsOpen.water);
+  var head = (level ? level + ' water restrictions' : 'Water') + (dams ? ' · dams ' + dams.pct.toFixed(1).replace(/\.0$/, '') + '% full' + (dams.trend === 'down' ? ' ↓' : dams.trend === 'up' ? ' ↑' : '') : '');
+  var li = function(ok, t){ return '<li style="display:flex;gap:8px;padding:3px 0;font:400 13.5px/1.45 var(--sans);color:var(--text2)"><span aria-hidden="true" style="flex:none;font-weight:700;color:' + (ok ? '#1b6b45' : 'var(--red,#d9534f)') + '">' + (ok ? '✓' : '✗') + '</span><span><span class="sr-only" style="position:absolute;left:-9999px">' + (ok ? 'You can: ' : 'You can’t: ') + '</span>' + ptEsc(t) + '</span></li>'; };
+  return '<div class="pt-l-water" style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(31,111,139,.3);background:rgba(31,111,139,.06)">'
+    + '<div style="display:flex;gap:10px;align-items:flex-start"><span aria-hidden="true" style="flex:none;font-size:18px;line-height:1.3">💧</span><span style="flex:1;min-width:0">'
+    + '<span style="display:block;font:700 14.5px/1.35 var(--sans);color:var(--text)">' + ptEsc(head) + '</span>'
+    + (today ? '<span style="display:block;font:400 13px/1.45 var(--sans);color:var(--text2)">' + ptEsc(today) + '</span>' : '')
+    + (dams && dams.date ? '<span style="display:block;font:400 11.5px/1.4 var(--sans);color:var(--muted)">Dam levels ' + ptEsc(ptNDay(dams.date)) + ' · City of Cape Town</span>' : '')
+    + (stale ? '<span style="display:block;margin-top:4px;font:600 12.5px/1.4 var(--sans);color:#a15c00">The City now says ' + ptEsc(cityLevel) + '. The list below is still for ' + ptEsc(r.level) + ' until a trustee updates it.</span>' : '')
+    + '</span></div>'
+    + ((r.can || []).length || (r.cant || []).length ? '<button type="button" onclick="ptLNewsMore(\'water\')" aria-expanded="' + open + '" style="width:100%;min-height:44px;margin-top:8px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">' + (open ? 'Hide the water rules' : 'What you can and can’t do') + '</button>'
+      + (open ? '<ul style="list-style:none;margin:8px 0 0;padding:0">' + (r.can || []).map(function(t){ return li(true, t); }).join('') + (r.cant || []).map(function(t){ return li(false, t); }).join('') + '</ul>'
+        + '<a href="https://www.capetown.gov.za/family-and-home/greener-living/water-wise-in-the-home/water-restrictions-explained/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;color:' + C + ';font:600 13px var(--sans);text-decoration:none">The City’s full rules ›</a>' : '') : '')
+    + '</div>';
 }
 function ptLNewsHtml(k, news, few, title, ic){
   if(!news.length) return '';
@@ -13657,6 +13679,7 @@ function ptLRender(){
     var checked = [d.outages ? 'outages' : '', d.warnings ? 'weather warnings' : ''].filter(Boolean);
     if(checked.length) h += '<div style="margin-top:8px;font:400 13px/1.5 var(--sans);color:var(--text2)"><span aria-hidden="true">✓ </span>No ' + checked.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' near us right now.</div>';
   }
+  h += ptLWaterHtml(d);
   // news: our own area's stories first (up to 5, more on a tap), then Cape Town (3, more on a tap)
   var loc = Array.isArray(d.localNews) ? d.localNews : [], seen = {};
   loc.forEach(function(n){ seen[n.link] = 1; });
@@ -13664,7 +13687,7 @@ function ptLRender(){
   h += ptLNewsHtml('loc', loc, 5, (d.area || 'Local') + ' news', '🏘️ ');
   h += ptLNewsHtml('ct', news, 3, loc.length ? 'Cape Town news' : 'Local news', '📰 ');
   if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
-  var src = [d.outages ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
+  var src = [d.outages || d.water ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
   host.style.display = '';
   host.innerHTML = '<div role="region" aria-label="Around ' + ptEsc(d.area || 'us') + '" style="padding:12px 14px 12px 16px;border-radius:14px;border:1.5px solid rgba(31,111,139,.35);border-left:5px solid ' + C + ';background:rgba(31,111,139,.05);font-family:var(--sans);color:var(--text2)">'
     + '<div style="display:flex;align-items:baseline;gap:8px;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '"><span style="flex:1"><span aria-hidden="true">📡 </span>Around ' + ptEsc(d.area || 'us') + '</span><span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">Live · ' + ptEsc(ptLWhen(d.at)) + '</span></div>'
@@ -13677,17 +13700,23 @@ async function ptLEdit(){
   if(typeof _currentRole === 'undefined' || (_currentRole !== 'admin' && _currentRole !== 'trustee') || typeof blDialog !== 'function') return;
   var v = null; try { v = await sbGetSetting(PT_L.key); if(typeof v === 'string') v = JSON.parse(v); } catch(e){ v = null; }
   var D = PT_L.def; v = Object.assign({}, D, v && typeof v === 'object' ? v : {}); var show = Object.assign({}, D.show, v.show || {});
+  var wr = (v.waterRules && typeof v.waterRules === 'object') ? v.waterRules : ((PT.l.data && PT.l.data.waterRules) || { level:'Level 1', days:[2, 6], can:[], cant:[] });      // the server's defaults until saved once
   var inCss = 'width:100%;padding:9px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:400 15px var(--sans);outline:none;box-sizing:border-box;min-height:44px';
   var lab = function(id, t, inner, hint){ return '<label for="' + id + '" style="display:block;margin-top:10px;font:600 13px var(--sans);color:var(--text2)">' + t + inner + (hint ? '<span style="display:block;font:400 12px/1.45 var(--sans);color:var(--muted);margin-top:3px">' + hint + '</span>' : '') + '</label>'; };
   var tick = function(k, t){ return '<label style="display:flex;align-items:center;gap:10px;min-height:40px;font:400 14px var(--sans);color:var(--text2)"><input type="checkbox" id="pt-l-s-' + k + '"' + (show[k] !== false ? ' checked' : '') + ' style="width:20px;height:20px">' + t + '</label>'; };
   var body = '<div class="bl-hint" style="margin-bottom:6px">A live box under the notices on the report page: City outages in our suburbs, weather warnings, the weather and local news. It refreshes by itself every 10–15 minutes.</div>'
     + '<label style="display:flex;align-items:center;gap:10px;min-height:44px;font:700 14.5px var(--sans);color:var(--text)"><input type="checkbox" id="pt-l-on"' + (v.on !== false ? ' checked' : '') + ' style="width:20px;height:20px">Show “Around us” on the report page</label>'
-    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('news', '📰 Cape Town news') + '</div>'
+    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('water', '💧 Water restrictions and dam levels') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('news', '📰 Cape Town news') + '</div>'
     + lab('pt-l-area', 'Name of the area', '<input id="pt-l-area" maxlength="40" value="' + ptEsc(v.area) + '" style="' + inCss + ';margin-top:4px">', 'Shown as “Around …”.')
     + lab('pt-l-sub', 'Suburbs that count as ours', '<textarea id="pt-l-sub" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.suburbs || []).join(', ')) + '</textarea>', 'City outages are shown only for these suburbs, spelt as the City does. Separate with commas.')
     + '<div style="display:flex;gap:8px">' + lab('pt-l-lat', 'Latitude', '<input id="pt-l-lat" inputmode="decimal" value="' + ptEsc(v.lat) + '" style="' + inCss + ';margin-top:4px">') + lab('pt-l-lon', 'Longitude', '<input id="pt-l-lon" inputmode="decimal" value="' + ptEsc(v.lon) + '" style="' + inCss + ';margin-top:4px">') + '</div>'
     + '<div class="bl-hint" style="margin-top:3px">Where the complex is, for the weather. On Google Maps, press and hold the building and copy the two numbers.</div>'
     + lab('pt-l-warn', 'Weather warnings for', '<input id="pt-l-warn" maxlength="40" value="' + ptEsc(v.warnArea) + '" style="' + inCss + ';margin-top:4px">', 'Only warnings whose area mentions this are shown.')
+    + '<div style="margin-top:14px;font:700 13.5px var(--sans);color:var(--text)">💧 Water restrictions</div><div class="bl-hint">The level and dam levels come from the City by themselves. If the City changes the level, the box says so until you update the lists here.</div>'
+    + lab('pt-l-wl', 'Level these rules are for', '<input id="pt-l-wl" maxlength="30" value="' + ptEsc(wr.level) + '" style="' + inCss + ';margin-top:4px">')
+    + '<div style="margin-top:10px;font:600 13px var(--sans);color:var(--text2)">Garden-watering days</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(dn, k){ return '<label style="display:flex;align-items:center;gap:6px;min-height:40px;font:400 14px var(--sans);color:var(--text2)"><input type="checkbox" id="pt-l-wd-' + k + '"' + ((wr.days || []).indexOf(k) >= 0 ? ' checked' : '') + ' style="width:20px;height:20px">' + dn + '</label>'; }).join('') + '</div>'
+    + lab('pt-l-wc', 'What you can do', '<textarea id="pt-l-wc" rows="4" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((wr.can || []).join('\n')) + '</textarea>', 'One per line.')
+    + lab('pt-l-wx', 'What you can’t do', '<textarea id="pt-l-wx" rows="4" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((wr.cant || []).join('\n')) + '</textarea>', 'One per line.')
     + lab('pt-l-lw', 'Words that make a story ours', '<textarea id="pt-l-lw" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc(v.localWords || '') + '</textarea>', 'A story counts as news about our area when its headline or summary names one of these. Separate with commas. Leave empty for the usual Table View list.')
     + lab('pt-l-lf', 'Searches for our area’s news', '<textarea id="pt-l-lf" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.localFeeds || []).join('\n')) + '</textarea>', 'One RSS address per line (up to 6) — Google News and Bing News searches for Table View and Blouberg to start with. Leave empty for those.')
     + lab('pt-l-news', 'Cape Town news feeds', '<textarea id="pt-l-news" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.news || []).join('\n')) + '</textarea>', 'One RSS feed address per line (up to 5).')
@@ -13698,7 +13727,9 @@ async function ptLEdit(){
     got = { on:c('pt-l-on'), area:g('pt-l-area').trim(), suburbs:g('pt-l-sub').split(/[,\n]/).map(function(s){ return s.trim().toUpperCase(); }).filter(Boolean).slice(0, 20),
       lat:parseFloat(g('pt-l-lat')), lon:parseFloat(g('pt-l-lon')), warnArea:g('pt-l-warn').trim(),
       news:g('pt-l-news').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 5), newsWords:g('pt-l-words').trim(), localWords:g('pt-l-lw').trim(),
-      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), localNews:c('pt-l-s-localNews'), news:c('pt-l-s-news') } };
+      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), water:c('pt-l-s-water'), localNews:c('pt-l-s-localNews'), news:c('pt-l-s-news') } };
+    var ln = function(id){ return g(id).split(/\n/).map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 10); };
+    got.waterRules = { level:g('pt-l-wl').trim(), days:[0,1,2,3,4,5,6].filter(function(k){ return c('pt-l-wd-' + k); }), can:ln('pt-l-wc'), cant:ln('pt-l-wx') };
     var lf = g('pt-l-lf').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 6); if(lf.length) got.localFeeds = lf;      // empty: the server's own searches
     if(isNaN(got.lat) || isNaN(got.lon)){ got.lat = D.lat; got.lon = D.lon; }
   };
