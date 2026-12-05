@@ -2,7 +2,7 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, news, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, localNews, news, errors }
 //
 // Each source is fetched here (never by the page) and kept in Netlify Blobs with its
 // own freshness: outages 10 min, warnings and news 15 min, weather 30 min.
@@ -15,7 +15,7 @@
 import { getStore } from "@netlify/blobs";
 import { getConfig } from "./_passkey-shared.js";
 import {
-  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, sawsCandidates, parseCap,
+  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, sawsCandidates, parseCap,
   openMeteoUrl, parseWeather,
 } from "./_local-feeds-shared.js";
 
@@ -59,6 +59,13 @@ const FETCHERS = {
       .filter((w) => { const k = w.event + "|" + w.expires; return !seen.has(k) && seen.add(k); }).slice(0, 5);
   },
   async weather(s) { return parseWeather(await get(openMeteoUrl(s))); },
+  async localNews(s) {
+    const urls = s.localFeeds.concat(s.news);
+    if (!urls.length) return [];
+    const got = await Promise.allSettled(urls.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
+    if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+    return pickLocal(got.filter((x) => x.status === "fulfilled").map((x) => x.value), s.localWords);
+  },
   async news(s) {
     if (!s.news.length) return [];
     const got = await Promise.allSettled(s.news.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));

@@ -13568,8 +13568,8 @@ async function ptKEdit(){
 // and what (trustees: Settings ▸ The report page ▸ Around us). Nothing shows when the server is not there
 // (the standalone file) or the trustees switched it off.
 var PT_L = { key:'local_feeds', every:5 * 60000, C:'#1f6f8b',
-  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, news:true } } };
-PT.l = { data:null, newsOpen:false, timer:0, busy:false };
+  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, localNews:true, news:true } } };
+PT.l = { data:null, newsOpen:{}, timer:0, busy:false };
 async function ptLLoad(){
   if(!/^https?:$/.test(location.protocol) || PT.l.busy) return PT.l.data;
   PT.l.busy = true;
@@ -13608,6 +13608,20 @@ function ptLItem(ic, tone, title, lines){
   return '<div class="pt-l-item" style="display:flex;gap:10px;padding:9px 10px;margin-top:8px;border-radius:10px;border:1px solid ' + bd + ';background:' + bg + '"><span aria-hidden="true" style="flex:none;font-size:18px;line-height:1.3">' + ic + '</span><span style="flex:1;min-width:0"><span style="display:block;font:700 14.5px/1.35 var(--sans);color:var(--text);overflow-wrap:anywhere">' + title + '</span>'
     + lines.filter(Boolean).map(function(l){ return '<span style="display:block;font:400 13px/1.45 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + l + '</span>'; }).join('') + '</span></div>';
 }
+function ptLNewsHtml(k, news, few, title, ic){
+  if(!news.length) return '';
+  var C = PT_L.C, open = !!(PT.l.newsOpen && PT.l.newsOpen[k]), shown = open ? news : news.slice(0, few);
+  return '<div class="pt-l-news-' + k + '" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(31,111,139,.22)"><div style="font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + ';margin-bottom:2px"><span aria-hidden="true">' + ic + '</span>' + ptEsc(title) + '</div>'
+    + shown.map(function(n){
+        var fresh = n.at && Date.now() - Date.parse(n.at) < 2 * 3600e3;
+        return '<a href="' + ptEsc(n.link) + '" target="_blank" rel="noopener" class="pt-l-news" style="display:block;padding:8px 0;min-height:44px;box-sizing:border-box;text-decoration:none;color:var(--text);border-top:1px solid var(--border2)">'
+          + '<span style="display:block;font:600 14px/1.4 var(--sans);overflow-wrap:anywhere">' + (fresh ? '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:99px;background:' + C + ';color:#fff;font:700 10.5px/1.6 var(--sans);vertical-align:1px">NEW</span>' : '') + ptEsc(n.title) + '</span>'
+          + '<span style="display:block;font:400 12px var(--sans);color:var(--muted)">' + ptEsc([n.source, ptLAgo(n.at)].filter(Boolean).join(' · ')) + '</span></a>';
+      }).join('')
+    + (news.length > few ? '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="' + open + '" style="width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">' + (open ? 'Show fewer' : 'More ' + ptEsc(title.replace(/^Local news$/, 'local news')) + ' (' + (news.length - few) + ')') + '</button>' : '')
+    + '</div>';
+}
+function ptLNewsMore(k){ PT.l.newsOpen = PT.l.newsOpen && typeof PT.l.newsOpen === 'object' ? PT.l.newsOpen : {}; PT.l.newsOpen[k] = !PT.l.newsOpen[k]; ptLRender(); }
 function ptLRender(){
   var host = document.getElementById('pt-live'); if(!host) return;
   var d = PT.l.data, C = PT_L.C;
@@ -13643,20 +13657,12 @@ function ptLRender(){
     var checked = [d.outages ? 'outages' : '', d.warnings ? 'weather warnings' : ''].filter(Boolean);
     if(checked.length) h += '<div style="margin-top:8px;font:400 13px/1.5 var(--sans);color:var(--text2)"><span aria-hidden="true">✓ </span>No ' + checked.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' near us right now.</div>';
   }
-  // local news
-  var news = d.news || [];
-  if(news.length){
-    var open = PT.l.newsOpen, shown = open ? news : news.slice(0, 3);
-    h += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(31,111,139,.22)"><div style="font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + ';margin-bottom:2px"><span aria-hidden="true">📰 </span>Local news</div>'
-      + shown.map(function(n){
-          var fresh = n.at && Date.now() - Date.parse(n.at) < 2 * 3600e3;
-          return '<a href="' + ptEsc(n.link) + '" target="_blank" rel="noopener" class="pt-l-news" style="display:block;padding:8px 0;min-height:44px;box-sizing:border-box;text-decoration:none;color:var(--text);border-top:1px solid var(--border2)">'
-            + '<span style="display:block;font:600 14px/1.4 var(--sans);overflow-wrap:anywhere">' + (fresh ? '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:99px;background:' + C + ';color:#fff;font:700 10.5px/1.6 var(--sans);vertical-align:1px">NEW</span>' : '') + ptEsc(n.title) + '</span>'
-            + '<span style="display:block;font:400 12px var(--sans);color:var(--muted)">' + ptEsc([n.source, ptLAgo(n.at)].filter(Boolean).join(' · ')) + '</span></a>';
-        }).join('')
-      + (news.length > 3 ? '<button type="button" onclick="PT.l.newsOpen=!PT.l.newsOpen;ptLRender()" aria-expanded="' + open + '" style="width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">' + (open ? 'Show fewer' : 'More local news (' + (news.length - 3) + ')') + '</button>' : '')
-      + '</div>';
-  }
+  // news: our own area's stories first (up to 5, more on a tap), then Cape Town (3, more on a tap)
+  var loc = Array.isArray(d.localNews) ? d.localNews : [], seen = {};
+  loc.forEach(function(n){ seen[n.link] = 1; });
+  var news = (d.news || []).filter(function(n){ return !seen[n.link]; });
+  h += ptLNewsHtml('loc', loc, 5, (d.area || 'Local') + ' news', '🏘️ ');
+  h += ptLNewsHtml('ct', news, 3, loc.length ? 'Cape Town news' : 'Local news', '📰 ');
   if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
   var src = [d.outages ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
   host.style.display = '';
@@ -13676,21 +13682,24 @@ async function ptLEdit(){
   var tick = function(k, t){ return '<label style="display:flex;align-items:center;gap:10px;min-height:40px;font:400 14px var(--sans);color:var(--text2)"><input type="checkbox" id="pt-l-s-' + k + '"' + (show[k] !== false ? ' checked' : '') + ' style="width:20px;height:20px">' + t + '</label>'; };
   var body = '<div class="bl-hint" style="margin-bottom:6px">A live box under the notices on the report page: City outages in our suburbs, weather warnings, the weather and local news. It refreshes by itself every 10–15 minutes.</div>'
     + '<label style="display:flex;align-items:center;gap:10px;min-height:44px;font:700 14.5px var(--sans);color:var(--text)"><input type="checkbox" id="pt-l-on"' + (v.on !== false ? ' checked' : '') + ' style="width:20px;height:20px">Show “Around us” on the report page</label>'
-    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('news', '📰 Local news') + '</div>'
+    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('news', '📰 Cape Town news') + '</div>'
     + lab('pt-l-area', 'Name of the area', '<input id="pt-l-area" maxlength="40" value="' + ptEsc(v.area) + '" style="' + inCss + ';margin-top:4px">', 'Shown as “Around …”.')
     + lab('pt-l-sub', 'Suburbs that count as ours', '<textarea id="pt-l-sub" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.suburbs || []).join(', ')) + '</textarea>', 'City outages are shown only for these suburbs, spelt as the City does. Separate with commas.')
     + '<div style="display:flex;gap:8px">' + lab('pt-l-lat', 'Latitude', '<input id="pt-l-lat" inputmode="decimal" value="' + ptEsc(v.lat) + '" style="' + inCss + ';margin-top:4px">') + lab('pt-l-lon', 'Longitude', '<input id="pt-l-lon" inputmode="decimal" value="' + ptEsc(v.lon) + '" style="' + inCss + ';margin-top:4px">') + '</div>'
     + '<div class="bl-hint" style="margin-top:3px">Where the complex is, for the weather. On Google Maps, press and hold the building and copy the two numbers.</div>'
     + lab('pt-l-warn', 'Weather warnings for', '<input id="pt-l-warn" maxlength="40" value="' + ptEsc(v.warnArea) + '" style="' + inCss + ';margin-top:4px">', 'Only warnings whose area mentions this are shown.')
-    + lab('pt-l-news', 'News feeds', '<textarea id="pt-l-news" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.news || []).join('\n')) + '</textarea>', 'One RSS feed address per line (up to 5).')
-    + lab('pt-l-words', 'Only news mentioning (optional)', '<input id="pt-l-words" maxlength="200" placeholder="e.g. Table View, Blouberg, Milnerton" value="' + ptEsc(v.newsWords || '') + '" style="' + inCss + ';margin-top:4px">', 'Leave empty for all Cape Town headlines.');
+    + lab('pt-l-lw', 'Words that make a story ours', '<textarea id="pt-l-lw" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc(v.localWords || '') + '</textarea>', 'A story counts as news about our area when its headline or summary names one of these. Separate with commas. Leave empty for the usual Table View list.')
+    + lab('pt-l-lf', 'Searches for our area’s news', '<textarea id="pt-l-lf" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.localFeeds || []).join('\n')) + '</textarea>', 'One RSS address per line (up to 6) — Google News and Bing News searches for Table View and Blouberg to start with. Leave empty for those.')
+    + lab('pt-l-news', 'Cape Town news feeds', '<textarea id="pt-l-news" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.news || []).join('\n')) + '</textarea>', 'One RSS feed address per line (up to 5).')
+    + lab('pt-l-words', 'Cape Town news: only stories mentioning (optional)', '<input id="pt-l-words" maxlength="200" placeholder="e.g. Table View, Blouberg, Milnerton" value="' + ptEsc(v.newsWords || '') + '" style="' + inCss + ';margin-top:4px">', 'Leave empty for all Cape Town headlines.');
   var got = null;
   var collect = function(){
     var g = function(id){ var el = document.getElementById(id); return el ? el.value : ''; }, c = function(id){ var el = document.getElementById(id); return !!(el && el.checked); };
     got = { on:c('pt-l-on'), area:g('pt-l-area').trim(), suburbs:g('pt-l-sub').split(/[,\n]/).map(function(s){ return s.trim().toUpperCase(); }).filter(Boolean).slice(0, 20),
       lat:parseFloat(g('pt-l-lat')), lon:parseFloat(g('pt-l-lon')), warnArea:g('pt-l-warn').trim(),
-      news:g('pt-l-news').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 5), newsWords:g('pt-l-words').trim(),
-      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), news:c('pt-l-s-news') } };
+      news:g('pt-l-news').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 5), newsWords:g('pt-l-words').trim(), localWords:g('pt-l-lw').trim(),
+      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), localNews:c('pt-l-s-localNews'), news:c('pt-l-s-news') } };
+    var lf = g('pt-l-lf').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 6); if(lf.length) got.localFeeds = lf;      // empty: the server's own searches
     if(isNaN(got.lat) || isNaN(got.lon)){ got.lat = D.lat; got.lon = D.lon; }
   };
   var res = await blDialog({ title:'Around us', body:body, cancel:false, buttons:[{ label:'Save', kind:'pri', value:'save', onClick:collect }, { label:'Cancel', value:false }] });

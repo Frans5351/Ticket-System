@@ -11,6 +11,10 @@
 //            key). Kept only while not expired and when an area names our municipality.
 //   weather  Open-Meteo forecast for the complex's coordinates (no key).
 //   news     Any RSS/Atom feeds the trustees list (default: Cape Town ETC).
+//   localNews  Stories about our own area: Google News and Bing News searches for Table View,
+//            Blouberg and the suburbs around (no key), plus any story in the feeds above,
+//            kept only when it names one of the local words. Goes back 3 weeks, since
+//            local stories are fewer.
 
 export const DEFAULTS = {
   on: true,
@@ -22,13 +26,21 @@ export const DEFAULTS = {
   warnArea: "Cape Town",  // SAWS warning areas must mention this
   news: ["https://www.capetownetc.com/feed/"],
   newsWords: "",          // optional: only headlines containing one of these words (comma-separated)
-  show: { outages: true, warnings: true, weather: true, news: true },
+  localFeeds: [
+    "https://news.google.com/rss/search?q=%22Table%20View%22%20OR%20Tableview%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20%22Big%20Bay%22%20OR%20Melkbosstrand%20OR%20Milnerton%20%22Cape%20Town%22%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://www.bing.com/news/search?q=%22Table+View%22+Cape+Town&format=rss",
+    "https://www.bing.com/news/search?q=Blouberg+Cape+Town&format=rss",
+  ],
+  localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Dunoon, Marine Drive, Otto du Plessis",
+  show: { outages: true, warnings: true, weather: true, localNews: true, news: true },
 };
 
 export const SOURCES = {
   outages: { ttl: 10 * 60e3 },
   warnings: { ttl: 15 * 60e3 },
   weather: { ttl: 30 * 60e3 },
+  localNews: { ttl: 15 * 60e3 },
   news: { ttl: 15 * 60e3 },
 };
 
@@ -61,6 +73,8 @@ export function cleanSettings(v) {
     warnArea: str(v.warnArea, 40) || DEFAULTS.warnArea,
     news,
     newsWords: str(v.newsWords, 200),
+    localFeeds: "localFeeds" in v ? list(v.localFeeds, 6, httpUrl) : DEFAULTS.localFeeds.slice(),
+    localWords: str(v.localWords, 400) || DEFAULTS.localWords,
     show,
   };
 }
@@ -109,9 +123,12 @@ export function parseFeed(xml, source = "") {
     let link = decode(tag(raw, "link")).trim();
     if (!link) { const m = /<link[^>]*href="([^"]+)"/i.exec(raw); if (m) link = decode(m[1]); }
     const when = Date.parse(decode(tag(raw, "pubDate") || tag(raw, "published") || tag(raw, "updated") || tag(raw, "date")).trim()) || 0;
-    const title = str(decode(tag(raw, "title")), 200);
+    let title = str(decode(tag(raw, "title")), 200);
+    const src = str(decode(tag(raw, "source")), 60);                                      // Google News <source>, Bing <News:Source>
+    if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3)).trim();
     if (!title || !httpUrl(link)) continue;
-    items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: channelTitle, text: str(decode(tag(raw, "description") || tag(raw, "summary")), 220) });
+    const text = /news\.google\./i.test(link) ? "" : str(decode(tag(raw, "description") || tag(raw, "summary")), 220);   // Google's description is only the headline again
+    items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: src || channelTitle, text });
   }
   return items;
 }
@@ -166,4 +183,20 @@ export function parseWeather(j) {
     rainChance: d.precipitation_probability_max?.[i], rainMm: d.precipitation_sum?.[i], gusts: d.wind_gusts_10m_max?.[i], uv: d.uv_index_max?.[i], sunset: d.sunset?.[i] || "",
   });
   return { now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m, rain: c.precipitation, day: c.is_day !== 0 }, today: day(0), tomorrow: day(1) };
+}
+
+// ── Our own area's news ─────────────────────────────────────────────────────
+export function localWordsRe(words) {
+  const ws = String(words || "").split(",").map((w) => w.trim()).filter(Boolean)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]*"));
+  return ws.length ? new RegExp("(^|[^a-z])(" + ws.join("|") + ")($|[^a-z])", "i") : null;
+}
+export function pickLocal(lists, words, now = Date.now()) {
+  const re = localWordsRe(words); if (!re) return [];
+  const seenL = new Set(), seenT = new Set();
+  return [].concat(...lists)
+    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .filter((n) => { const t = normName(n.title).slice(0, 60); if (seenL.has(n.link) || seenT.has(t)) return false; seenL.add(n.link); seenT.add(t); return true; })
+    .slice(0, 15);
 }
