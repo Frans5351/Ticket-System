@@ -33,8 +33,8 @@ const UA = "ParkManorNoticeBoard/1.0";
 const TIMEOUT_MS = 5000;
 let budget = TIMEOUT_MS;       // per request; the scheduled refresh allows longer
 
-async function get(url, kind = "json") {
-  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: kind === "json" ? "application/json" : "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(budget) });
+async function get(url, kind = "json", ms = 0) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: kind === "json" ? "application/json" : "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(Math.max(budget, ms)) });
   if (!r.ok) throw new Error(new URL(url).hostname + " " + r.status);
   return kind === "json" ? r.json() : r.text();
 }
@@ -84,7 +84,7 @@ const FETCHERS = {
     return { roads: parseRoadAlerts(recs, s.trafficSuburbs), news: n.status === "fulfilled" ? pickTraffic(n.value) : [] };
   },
   async myciti(s) {
-    const [h, n] = await Promise.allSettled([get(URLS.myciti, "text"), feeds(s.mycitiFeeds)]);
+    const [h, n] = await Promise.allSettled([get(URLS.myciti, "text", 15000), feeds(s.mycitiFeeds)]);
     if (h.status === "rejected" && n.status === "rejected") throw h.reason;
     return pickMyCiti(h.status === "fulfilled" ? parseMyCiti(h.value) : { diag: { err: String(h.reason && h.reason.message || h.reason).slice(0, 80) } }, val(n) || []);
   },

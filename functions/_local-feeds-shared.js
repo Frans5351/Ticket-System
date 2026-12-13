@@ -561,8 +561,9 @@ export function parseBeaches(list, alerts, codes, now = Date.now()) {
   return { beaches, alerts: al };
 }
 const SEA_RE = /sight|spotted|seen|beach|swimm|surf|bather|kayak|diver|ocean|sea\b|NSRI|bite|attack|great white|white shark|bronze whaler|sevengill|cow shark|warning|flag|whale/i;
+const SA_COAST_RE = /Cape Town|Western Cape|South Africa|Blouberg|Table View|Big Bay|Melkbos|Milnerton|Muizenberg|False Bay|Fish Hoek|Clifton|Camps Bay|Llandudno|Hout Bay|Kommetjie|Noordhoek|Simon'?s Town|Gansbaai|Mossel Bay|Plett|Hermanus|Langebaan|Yzerfontein|Strand|Gordon'?s Bay|NSRI|Shark Spotters|IOL|News24|Cape Argus|Cape Times|Tabletalk|NovaNews|Daily Maverick|TimesLIVE|SABC|EWN|The South African/i;
 export function pickSharks(lists, now = Date.now()) {
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 14 * 86400e3) && /shark/i.test(n.title) && SEA_RE.test(n.title + " " + n.text) && !/loan shark|card shark|shark tank|rugby|currie cup|urc\b|challenge cup|bulls|stormers|lions|sharks (?:beat|win|lose|thrash|edge|fall|claim|sign|coach|player|squad|match|clash|game)|vs\.? sharks|sharks vs|durban/i.test(n.title)), 5);
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 14 * 86400e3) && /shark/i.test(n.title) && SEA_RE.test(n.title + " " + n.text) && SA_COAST_RE.test(n.title + " " + n.text + " " + n.source) && !/loan shark|card shark|shark tank|rugby|currie cup|urc\b|challenge cup|bulls|stormers|lions|sharks (?:beat|win|lose|thrash|edge|fall|claim|sign|coach|player|squad|match|clash|game)|vs\.? sharks|sharks vs|durban/i.test(n.title)), 5);
 }
 
 // ── Traffic: City road alerts around us and news of crashes and closures ──
@@ -624,8 +625,10 @@ export function pickRefuse(lists, now = Date.now()) {
 }
 
 // ── Fuel price news ──
+const SA_FUEL_RE = /South Africa|\bSA\b|Mzansi|Wandayi|Mantashe|Central Energy Fund|\bCEF\b|\bR\d|\d+c\b|c\/l|cents a litre|rand\b|Gauteng|inland|coastal|Eskom|taxi fares|January|February|March|April|May|June|July|August|September|October|November|December|month-end|slate/i;
+const SA_OUTLETS = /^(IOL|News24|MyBroadband|BusinessTech|The Citizen|TimesLIVE|Sowetan|Daily Maverick|EWN|eNCA|SABC News|Moneyweb|Fin24|Stuff South Africa|Cars\.co\.za|TopAuto|CAR magazine|CarMag|Daily Investor|BusinessLIVE|Business Day|The South African|Briefly|Cape Times|Cape Argus|Polity|Engineering News|Food For Mzansi|Howl\.Link|Kormorant News|HeraldLIVE|Netwerk24|Maroela Media|Rapport|Die Burger|SAnews|South African Government|Gov\.za|Wheels24|Arrive Alive|AA South Africa)\b/i;
 export function pickFuel(lists, now = Date.now()) {
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 10 * 86400e3) && /petrol|diesel|fuel price|fuel prices|fuel levy|paraffin|pump price/i.test(n.title) && !/\b(Kenya|Nigeria|India|Pakistan|UK|Britain|British|Australia|Zimbabwe|Zambia|Namibia|Botswana|Malawi|Ghana|Cairo|Egypt|Barbados|Dutch|Netherlands|Taiwan|Taipei|Philippines|Malaysia|Ireland|Irish|US|America|Canada|Jamaica|Trinidad|New Zealand|NZ)\b/.test(n.title) && !/\b(odt\.co\.nz|Taipei|Greater Belize|Barbados|NL Times|Egyptian)\b/i.test(n.source || "")), 8);
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 10 * 86400e3) && /petrol|diesel|fuel price|fuel prices|fuel levy|paraffin|pump price/i.test(n.title) && !/\b(Kenya|Nigeria|India|Pakistan|UK|Britain|British|Australia|Zimbabwe|Zambia|Namibia|Botswana|Malawi|Ghana|Cairo|Egypt|Barbados|Dutch|Netherlands|Taiwan|Taipei|Philippines|Malaysia|Ireland|Irish|US|America|Canada|Jamaica|Trinidad|New Zealand|NZ)\b/.test(n.title) && (SA_FUEL_RE.test(n.title) || SA_OUTLETS.test(n.source || "")) && !/\d+p\b|pence|\bUK\b|Britain|CMA|Jamaica|Starcom|Express|ODT/i.test(n.title + " " + (n.source || ""))), 8);
 }
 // The new prices take effect on the first Wednesday of each month (announced a few days before).
 export function nextFuelChange(now = Date.now()) {
