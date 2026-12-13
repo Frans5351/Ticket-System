@@ -28,6 +28,8 @@
 //            problems: power and water outages, roads, refuse (searches for outages in Joburg and for
 //            City Power, Johannesburg Water, Rand Water, Pikitup and the JRA). Kept only when the
 //            headline names a council, politics or service word, so event notices drop out. Last 7 days.
+//   afriforumNews  AfriForum and Solidarity (Solidariteit) news: Google News in English and Afrikaans,
+//            Bing. Kept when the headline or snippet names them (see pickAfriforum). Last 14 days.
 //
 // Direct sources (Dec 2026): besides the Google/Bing searches, the lists read NovaNews (where
 // TygerBurger and Table Talk now publish: its Table View and Dunoon tag feeds and its main feed),
@@ -98,6 +100,15 @@ export const DEFAULTS = {
   dunoonWords: "Dunoon, Du Noon",
   // Stories naming one of these are about Dunoon in Scotland, not ours
   dunoonNot: "Argyll, Bute, Scotland, Scottish, Cowal, Oban, Holy Loch, Helensburgh, Clyde, Glasgow, Highland, Burgh Hall, Scottish News, Dunoon Observer",
+  // AfriForum and Solidarity (Solidariteit), the civic movement and trade union they belong to.
+  // AfriForum's own English site feed has not been updated since 2024, so these are news searches.
+  afriforumFeeds: [
+    "https://news.google.com/rss/search?q=AfriForum%20when%3A14d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=AfriForum%20OR%20Solidariteit%20when%3A14d&hl=af&gl=ZA&ceid=ZA%3Aaf",
+    "https://news.google.com/rss/search?q=(%22Solidarity%20trade%20union%22%20OR%20%22Solidarity%20union%22%20OR%20%22Solidarity%20Movement%22%20OR%20%22Solidarity%20Fund%22%20OR%20%22Dirk%20Hermann%22%20OR%20%22Flip%20Buys%22%20OR%20Solidariteit%20OR%20%22trade%20union%20Solidarity%22)%20when%3A14d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://www.bing.com/news/search?q=AfriForum&format=rss",
+    "https://www.bing.com/news/search?q=%22Solidarity+trade+union%22+OR+Solidariteit&format=rss",
+  ],
   joburgFeeds: [
     "https://news.google.com/rss/search?q=(%22City%20of%20Johannesburg%22%20OR%20%22Joburg%20council%22%20OR%20%22Johannesburg%20council%22%20OR%20%22Joburg%20mayor%22%20OR%20%22Johannesburg%20mayor%22%20OR%20%22Joburg%20mayoral%22)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://news.google.com/rss/search?q=(Joburg%20OR%20Johannesburg)%20(council%20OR%20councillor%20OR%20coalition%20OR%20MMC%20OR%20ActionSA%20OR%20ANC%20OR%20DA%20OR%20EFF%20OR%20%22by-election%22%20OR%20budget)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
@@ -106,7 +117,7 @@ export const DEFAULTS = {
     "https://news.google.com/rss/search?q=(%22City%20Power%22%20OR%20%22Johannesburg%20Water%22%20OR%20%22Joburg%20Water%22%20OR%20%22Rand%20Water%22%20OR%20Pikitup%20OR%20%22Johannesburg%20Roads%20Agency%22)%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   joburgWords: "council, councillor, councillors, mayor, mayoral, MMC, coalition, speaker, caucus, by-election, ANC, DA, EFF, ActionSA, Patriotic Alliance, PA, IFP, MK, budget, tariff, tariffs, municipal, metro, City of Johannesburg, City of Joburg, Joburg Water, Johannesburg Water, City Power, Mashaba, Gauteng, outage, outages, power cut, power cuts, power outage, blackout, blackouts, no power, no electricity, electricity, substation, cable theft, load reduction, load shedding, Eskom, water, no water, water outage, water outages, water supply, water cut, water cuts, burst pipe, pipe burst, reservoir, Rand Water, sewage, sinkhole, pothole, potholes, traffic lights, JRA, Pikitup, refuse, service delivery, protest, protests, flood, flooding, fire, crisis",
-  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true },
+  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true, afriforumNews: true },
 };
 
 // How long each copy is kept before it is fetched again. The scheduled refresh runs every 5 minutes
@@ -119,6 +130,7 @@ export const SOURCES = {
   localNews: { ttl: 5 * 60e3 },
   dunoonNews: { ttl: 5 * 60e3 },
   joburgNews: { ttl: 5 * 60e3 },
+  afriforumNews: { ttl: 5 * 60e3 },
   news: { ttl: 5 * 60e3 },
 };
 
@@ -172,6 +184,7 @@ export function cleanSettings(v) {
     dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
     dunoonNot: DEFAULTS.dunoonNot,
     joburgFeeds: "joburgFeeds" in v && !sameList(list(v.joburgFeeds, 6, httpUrl), DEFAULTS.joburgFeeds.slice(0, 2)) ? list(v.joburgFeeds, 6, httpUrl) : DEFAULTS.joburgFeeds.slice(),
+    afriforumFeeds: "afriforumFeeds" in v ? list(v.afriforumFeeds, 8, httpUrl) : DEFAULTS.afriforumFeeds.slice(),
     joburgWords: (str(v.joburgWords, 1200) && str(v.joburgWords, 1200) !== OLD_JOBURG_WORDS) ? str(v.joburgWords, 1200) : DEFAULTS.joburgWords,
     show,
   };
@@ -354,6 +367,20 @@ export function pickDunoon(ownLists, otherLists, words, notWords, now = Date.now
   const own = [].concat(...ownLists).filter((n) => recent(n) && ours(n) && (re.test(n.title + " " + n.text) || /news\.google\./i.test(n.link)));
   const other = [].concat(...otherLists).filter((n) => recent(n) && ours(n) && re.test(n.title + " " + n.text));
   return newestFirstUnique(own.concat(other), 10);
+}
+
+// AfriForum and Solidarity: stories from the last 14 days whose headline or snippet names AfriForum,
+// Solidariteit, or Solidarity (capital S, as the union's name; "in solidarity with" stays out) together
+// with a word tying it to the movement or to South Africa.
+const AF_RE = /afri\s?forum|solidariteit|kallie kriel|dirk hermann|flip buys/i;
+const SOL_RE = /\bSolidarity\b/;
+const SOL_CTX = /union|movement|members|workers|Hermann|Buys|AfriForum|Afrikaans|Afrikaner|South Africa|SA\b|Eskom|Transnet|Sasol|mine|court|BEE|employment equity|Orania|government/i;
+export function pickAfriforum(lists, now = Date.now()) {
+  return newestFirstUnique([].concat(...lists).filter((n) => {
+    if (n.at && now - Date.parse(n.at) > 14 * 86400e3) return false;
+    const t = n.title + " " + n.text;
+    return AF_RE.test(t) || (SOL_RE.test(t) && !/in solidarity|solidarity with/i.test(n.title) && !/Poland|Polish|Wa[lł][eę]sa|Gda[nń]sk/i.test(t) && SOL_CTX.test(t));
+  }), 15);
 }
 
 // Joburg: stories from the last 7 days whose headline names a council or politics word.
