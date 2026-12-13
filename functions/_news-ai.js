@@ -22,7 +22,7 @@ export const AI_LISTS = {
   localNews: "news from Table View, Blouberg and the suburbs around it, in Cape Town",
   dunoonNews: "news from Dunoon (also written Du Noon), an informal settlement next to Table View in Cape Town",
   news: "Cape Town news",
-  joburgNews: "Johannesburg politics and city council news",
+  joburgNews: "Johannesburg news: city politics and council, and current problems such as power and water outages",
 };
 export const URGENT_LISTS = ["localNews", "dunoonNews"];
 const BATCH = 10;                 // stories per request, so each request stays well inside the function's 30 seconds
