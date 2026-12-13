@@ -22,6 +22,8 @@ export const AI_LISTS = {
   localNews: "news from Table View, Blouberg and the suburbs around it, in Cape Town",
   dunoonNews: "news from Dunoon (also written Du Noon), an informal settlement next to Table View in Cape Town",
   news: "Cape Town news",
+  tshwaneNews: "Tshwane (Pretoria) news: city politics and council, and service problems such as power and water outages",
+  gqeberhaNews: "Gqeberha (Port Elizabeth, Nelson Mandela Bay) news: city politics and council, and service problems such as water and power outages",
   afriforumNews: "news about AfriForum and Solidarity (Solidariteit), the South African civil rights group and trade union movement",
   joburgNews: "Johannesburg news: city politics and council, and current problems such as power and water outages",
 };

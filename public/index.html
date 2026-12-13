@@ -13594,7 +13594,7 @@ async function ptKEdit(){
 // and what (trustees: Settings ▸ The report page ▸ Around us). Nothing shows when the server is not there
 // (the standalone file) or the trustees switched it off.
 var PT_L = { key:'local_feeds', every:5 * 60000, C:'#1f6f8b',
-  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, water:true, localNews:true, dunoonNews:true, news:true, joburgNews:true, afriforumNews:true } } };
+  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, water:true, localNews:true, dunoonNews:true, news:true, joburgNews:true, tshwaneNews:true, gqeberhaNews:true, afriforumNews:true } } };
 PT.l = { data:null, newsOpen:{}, timer:0, busy:false };
 async function ptLLoad(){
   if(!/^https?:$/.test(location.protocol) || PT.l.busy) return PT.l.data;
@@ -13751,11 +13751,11 @@ function ptLRender(){
   var dn = (Array.isArray(d.dunoonNews) ? d.dunoonNews : []).filter(unseen);
   dn.forEach(mark);
   var news = (d.news || []).filter(unseen);
-  var jhb = Array.isArray(d.joburgNews) ? d.joburgNews : [], cats = [[loc, 'loc', (d.area || 'Local') + ' news', '🏘️ ', dg.localNews], [dn, 'dn', 'Dunoon news', '📍 ', dg.dunoonNews], [news, 'ct', loc.length ? 'Cape Town news' : 'Local news', '🌊 ', dg.news], [jhb, 'jhb', 'Johannesburg', '🏙️ ', dg.joburgNews], [Array.isArray(d.afriforumNews) ? d.afriforumNews : [], 'af', 'AfriForum & Solidarity', '📣 ', dg.afriforumNews]];
+  var jhb = Array.isArray(d.joburgNews) ? d.joburgNews : [], cats = [[loc, 'loc', (d.area || 'Local') + ' news', '🏘️ ', dg.localNews], [dn, 'dn', 'Dunoon news', '📍 ', dg.dunoonNews], [news, 'ct', loc.length ? 'Cape Town news' : 'Local news', '🌊 ', dg.news], [jhb, 'jhb', 'Johannesburg', '🏙️ ', dg.joburgNews], [Array.isArray(d.tshwaneNews) ? d.tshwaneNews : [], 'pta', 'Tshwane (Pretoria)', '🏛️ ', dg.tshwaneNews], [Array.isArray(d.gqeberhaNews) ? d.gqeberhaNews : [], 'gqb', 'Gqeberha (Nelson Mandela Bay)', '⚓ ', dg.gqeberhaNews], [Array.isArray(d.afriforumNews) ? d.afriforumNews : [], 'af', 'AfriForum & Solidarity', '📣 ', dg.afriforumNews]];
   var parts = [], nUrgent = 0, nAll = 0;
   cats.forEach(function(c){ var x = ptLNewsHtml(c[1], c[0], 0, c[2], c[3], c[4]); if(x){ parts.push(x); nAll += c[0].length; nUrgent += c[0].filter(function(n){ return n.urgent; }).length; } });
   h += ptLNewsSection(parts, nUrgent, nAll);
-  var ai = Object.keys(dg).length || ['localNews','dunoonNews','news','joburgNews','afriforumNews'].some(function(k){ return (d[k] || []).some(function(n){ return n.sum; }); });
+  var ai = Object.keys(dg).length || ['localNews','dunoonNews','news','joburgNews','tshwaneNews','gqeberhaNews','afriforumNews'].some(function(k){ return (d[k] || []).some(function(n){ return n.sum; }); });
   if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
   var src = [d.outages || d.water ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
   host.style.display = '';
@@ -13776,7 +13776,7 @@ async function ptLEdit(){
   var tick = function(k, t){ return '<label style="display:flex;align-items:center;gap:10px;min-height:40px;font:400 14px var(--sans);color:var(--text2)"><input type="checkbox" id="pt-l-s-' + k + '"' + (show[k] !== false ? ' checked' : '') + ' style="width:20px;height:20px">' + t + '</label>'; };
   var body = '<div class="bl-hint" style="margin-bottom:6px">A live box under the notices on the report page: City outages in our suburbs, weather warnings, the weather and local news. It refreshes by itself every 10–15 minutes.</div>'
     + '<label style="display:flex;align-items:center;gap:10px;min-height:44px;font:700 14.5px var(--sans);color:var(--text)"><input type="checkbox" id="pt-l-on"' + (v.on !== false ? ' checked' : '') + ' style="width:20px;height:20px">Show “Around us” on the report page</label>'
-    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('water', '💧 Water restrictions and dam levels') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('dunoonNews', '📍 Dunoon news, in a list of its own') + tick('news', '📰 Cape Town news') + tick('joburgNews', '🏙️ Johannesburg: politics, council, power and water outages') + tick('afriforumNews', '📣 AfriForum and Solidarity news') + '</div>'
+    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('water', '💧 Water restrictions and dam levels') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('dunoonNews', '📍 Dunoon news, in a list of its own') + tick('news', '📰 Cape Town news') + tick('joburgNews', '🏙️ Johannesburg: politics, council, power and water outages') + tick('tshwaneNews', '🏛️ Tshwane (Pretoria): politics and service delivery') + tick('gqeberhaNews', '⚓ Gqeberha (Nelson Mandela Bay): politics and service delivery') + tick('afriforumNews', '📣 AfriForum and Solidarity news') + '</div>'
     + lab('pt-l-area', 'Name of the area', '<input id="pt-l-area" maxlength="40" value="' + ptEsc(v.area) + '" style="' + inCss + ';margin-top:4px">', 'Shown as “Around …”.')
     + lab('pt-l-sub', 'Suburbs that count as ours', '<textarea id="pt-l-sub" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.suburbs || []).join(', ')) + '</textarea>', 'City outages are shown only for these suburbs, spelt as the City does. Separate with commas.')
     + '<div style="display:flex;gap:8px">' + lab('pt-l-lat', 'Latitude', '<input id="pt-l-lat" inputmode="decimal" value="' + ptEsc(v.lat) + '" style="' + inCss + ';margin-top:4px">') + lab('pt-l-lon', 'Longitude', '<input id="pt-l-lon" inputmode="decimal" value="' + ptEsc(v.lon) + '" style="' + inCss + ';margin-top:4px">') + '</div>'
@@ -13797,7 +13797,7 @@ async function ptLEdit(){
     got = { on:c('pt-l-on'), area:g('pt-l-area').trim(), suburbs:g('pt-l-sub').split(/[,\n]/).map(function(s){ return s.trim().toUpperCase(); }).filter(Boolean).slice(0, 20),
       lat:parseFloat(g('pt-l-lat')), lon:parseFloat(g('pt-l-lon')), warnArea:g('pt-l-warn').trim(),
       news:g('pt-l-news').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 5), newsWords:g('pt-l-words').trim(), localWords:g('pt-l-lw').trim(),
-      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), water:c('pt-l-s-water'), localNews:c('pt-l-s-localNews'), dunoonNews:c('pt-l-s-dunoonNews'), news:c('pt-l-s-news'), joburgNews:c('pt-l-s-joburgNews'), afriforumNews:c('pt-l-s-afriforumNews') } };
+      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), water:c('pt-l-s-water'), localNews:c('pt-l-s-localNews'), dunoonNews:c('pt-l-s-dunoonNews'), news:c('pt-l-s-news'), joburgNews:c('pt-l-s-joburgNews'), afriforumNews:c('pt-l-s-afriforumNews'), tshwaneNews:c('pt-l-s-tshwaneNews'), gqeberhaNews:c('pt-l-s-gqeberhaNews') } };
     var ln = function(id){ return g(id).split(/\n/).map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 10); };
     got.waterRules = { level:g('pt-l-wl').trim(), days:[0,1,2,3,4,5,6].filter(function(k){ return c('pt-l-wd-' + k); }), can:ln('pt-l-wc'), cant:ln('pt-l-wx') };
     var lf = g('pt-l-lf').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 10); if(lf.length) got.localFeeds = lf;      // empty: the server's own searches

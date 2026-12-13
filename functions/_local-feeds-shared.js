@@ -28,6 +28,8 @@
 //            problems: power and water outages, roads, refuse (searches for outages in Joburg and for
 //            City Power, Johannesburg Water, Rand Water, Pikitup and the JRA). Kept only when the
 //            headline names a council, politics or service word, so event notices drop out. Last 7 days.
+//   tshwaneNews, gqeberhaNews  Tshwane (Pretoria) and Gqeberha (Nelson Mandela Bay): city politics and
+//            council plus service problems, picked like the Johannesburg list (pickJoburg). Last 7 days.
 //   afriforumNews  AfriForum and Solidarity (Solidariteit) news: Google News in English and Afrikaans,
 //            Bing. Kept when the headline or snippet names them (see pickAfriforum). Last 14 days.
 //
@@ -109,6 +111,18 @@ export const DEFAULTS = {
     "https://www.bing.com/news/search?q=AfriForum&format=rss",
     "https://www.bing.com/news/search?q=%22Solidarity+trade+union%22+OR+Solidariteit&format=rss",
   ],
+  // Tshwane (Pretoria): city politics and council, and current service problems
+  tshwaneFeeds: [
+    "https://news.google.com/rss/search?q=(%22City%20of%20Tshwane%22%20OR%20%22Tshwane%20council%22%20OR%20%22Tshwane%20mayor%22%20OR%20%22Tshwane%20mayoral%22%20OR%20%22Tshwane%20coalition%22)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=(Tshwane%20OR%20Pretoria%20OR%20Centurion%20OR%20Mamelodi%20OR%20Soshanguve%20OR%20Hammanskraal)%20(outage%20OR%20outages%20OR%20%22power%20cut%22%20OR%20blackout%20OR%20%22no%20water%22%20OR%20%22water%20supply%22%20OR%20%22burst%20pipe%22%20OR%20sewage%20OR%20potholes%20OR%20%22service%20delivery%22%20OR%20strike)%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+  ],
+  // Gqeberha (Port Elizabeth, Nelson Mandela Bay metro): the same
+  gqeberhaFeeds: [
+    "https://news.google.com/rss/search?q=(%22Nelson%20Mandela%20Bay%22%20OR%20Gqeberha%20OR%20%22Port%20Elizabeth%22)%20(council%20OR%20councillor%20OR%20mayor%20OR%20coalition%20OR%20municipality%20OR%20metro)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=(%22Nelson%20Mandela%20Bay%22%20OR%20Gqeberha%20OR%20%22Port%20Elizabeth%22%20OR%20Kariega%20OR%20Uitenhage)%20(outage%20OR%20outages%20OR%20%22power%20cut%22%20OR%20blackout%20OR%20%22no%20water%22%20OR%20%22water%20supply%22%20OR%20%22burst%20pipe%22%20OR%20sewage%20OR%20potholes%20OR%20%22service%20delivery%22%20OR%20strike)%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+  ],
+  // headline words for the Tshwane and Gqeberha lists (on top of the Joburg ones: council, outage and so on)
+  cityExtraWords: "Tshwane, Rooiwal, Hammanskraal, cholera, Nelson Mandela Bay, NMB, NMBM, Samwu, strike, sewage, drought, dam levels, water shedding, metro police",
   joburgFeeds: [
     "https://news.google.com/rss/search?q=(%22City%20of%20Johannesburg%22%20OR%20%22Joburg%20council%22%20OR%20%22Johannesburg%20council%22%20OR%20%22Joburg%20mayor%22%20OR%20%22Johannesburg%20mayor%22%20OR%20%22Joburg%20mayoral%22)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://news.google.com/rss/search?q=(Joburg%20OR%20Johannesburg)%20(council%20OR%20councillor%20OR%20coalition%20OR%20MMC%20OR%20ActionSA%20OR%20ANC%20OR%20DA%20OR%20EFF%20OR%20%22by-election%22%20OR%20budget)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
@@ -117,7 +131,7 @@ export const DEFAULTS = {
     "https://news.google.com/rss/search?q=(%22City%20Power%22%20OR%20%22Johannesburg%20Water%22%20OR%20%22Joburg%20Water%22%20OR%20%22Rand%20Water%22%20OR%20Pikitup%20OR%20%22Johannesburg%20Roads%20Agency%22)%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   joburgWords: "council, councillor, councillors, mayor, mayoral, MMC, coalition, speaker, caucus, by-election, ANC, DA, EFF, ActionSA, Patriotic Alliance, PA, IFP, MK, budget, tariff, tariffs, municipal, metro, City of Johannesburg, City of Joburg, Joburg Water, Johannesburg Water, City Power, Mashaba, Gauteng, outage, outages, power cut, power cuts, power outage, blackout, blackouts, no power, no electricity, electricity, substation, cable theft, load reduction, load shedding, Eskom, water, no water, water outage, water outages, water supply, water cut, water cuts, burst pipe, pipe burst, reservoir, Rand Water, sewage, sinkhole, pothole, potholes, traffic lights, JRA, Pikitup, refuse, service delivery, protest, protests, flood, flooding, fire, crisis",
-  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true, afriforumNews: true },
+  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true, tshwaneNews: true, gqeberhaNews: true, afriforumNews: true },
 };
 
 // How long each copy is kept before it is fetched again. The scheduled refresh runs every 5 minutes
@@ -131,6 +145,8 @@ export const SOURCES = {
   dunoonNews: { ttl: 5 * 60e3 },
   joburgNews: { ttl: 5 * 60e3 },
   afriforumNews: { ttl: 5 * 60e3 },
+  tshwaneNews: { ttl: 5 * 60e3 },
+  gqeberhaNews: { ttl: 5 * 60e3 },
   news: { ttl: 5 * 60e3 },
 };
 
@@ -184,8 +200,11 @@ export function cleanSettings(v) {
     dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
     dunoonNot: DEFAULTS.dunoonNot,
     joburgFeeds: "joburgFeeds" in v && !sameList(list(v.joburgFeeds, 6, httpUrl), DEFAULTS.joburgFeeds.slice(0, 2)) ? list(v.joburgFeeds, 6, httpUrl) : DEFAULTS.joburgFeeds.slice(),
+    tshwaneFeeds: "tshwaneFeeds" in v ? list(v.tshwaneFeeds, 6, httpUrl) : DEFAULTS.tshwaneFeeds.slice(),
+    gqeberhaFeeds: "gqeberhaFeeds" in v ? list(v.gqeberhaFeeds, 6, httpUrl) : DEFAULTS.gqeberhaFeeds.slice(),
     afriforumFeeds: "afriforumFeeds" in v ? list(v.afriforumFeeds, 8, httpUrl) : DEFAULTS.afriforumFeeds.slice(),
     joburgWords: (str(v.joburgWords, 1200) && str(v.joburgWords, 1200) !== OLD_JOBURG_WORDS) ? str(v.joburgWords, 1200) : DEFAULTS.joburgWords,
+    cityExtraWords: DEFAULTS.cityExtraWords,
     show,
   };
 }
