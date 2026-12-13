@@ -13568,7 +13568,7 @@ async function ptKEdit(){
 // and what (trustees: Settings ▸ The report page ▸ Around us). Nothing shows when the server is not there
 // (the standalone file) or the trustees switched it off.
 var PT_L = { key:'local_feeds', every:5 * 60000, C:'#1f6f8b',
-  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, water:true, localNews:true, news:true } } };
+  def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, water:true, localNews:true, dunoonNews:true, news:true } } };
 PT.l = { data:null, newsOpen:{}, timer:0, busy:false };
 async function ptLLoad(){
   if(!/^https?:$/.test(location.protocol) || PT.l.busy) return PT.l.data;
@@ -13680,11 +13680,14 @@ function ptLRender(){
     if(checked.length) h += '<div style="margin-top:8px;font:400 13px/1.5 var(--sans);color:var(--text2)"><span aria-hidden="true">✓ </span>No ' + checked.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' near us right now.</div>';
   }
   h += ptLWaterHtml(d);
-  // news: our own area's stories first (up to 5, more on a tap), then Cape Town (3, more on a tap)
+  // news: our own area's stories first (up to 5, more on a tap), then Dunoon in a list of its own (3), then Cape Town (3)
   var loc = Array.isArray(d.localNews) ? d.localNews : [], seen = {};
   loc.forEach(function(n){ seen[n.link] = 1; });
+  var dn = (Array.isArray(d.dunoonNews) ? d.dunoonNews : []).filter(function(n){ return !seen[n.link]; });
+  dn.forEach(function(n){ seen[n.link] = 1; });
   var news = (d.news || []).filter(function(n){ return !seen[n.link]; });
   h += ptLNewsHtml('loc', loc, 5, (d.area || 'Local') + ' news', '🏘️ ');
+  h += ptLNewsHtml('dn', dn, 3, 'Dunoon news', '📍 ');
   h += ptLNewsHtml('ct', news, 3, loc.length ? 'Cape Town news' : 'Local news', '📰 ');
   if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
   var src = [d.outages || d.water ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
@@ -13706,7 +13709,7 @@ async function ptLEdit(){
   var tick = function(k, t){ return '<label style="display:flex;align-items:center;gap:10px;min-height:40px;font:400 14px var(--sans);color:var(--text2)"><input type="checkbox" id="pt-l-s-' + k + '"' + (show[k] !== false ? ' checked' : '') + ' style="width:20px;height:20px">' + t + '</label>'; };
   var body = '<div class="bl-hint" style="margin-bottom:6px">A live box under the notices on the report page: City outages in our suburbs, weather warnings, the weather and local news. It refreshes by itself every 10–15 minutes.</div>'
     + '<label style="display:flex;align-items:center;gap:10px;min-height:44px;font:700 14.5px var(--sans);color:var(--text)"><input type="checkbox" id="pt-l-on"' + (v.on !== false ? ' checked' : '') + ' style="width:20px;height:20px">Show “Around us” on the report page</label>'
-    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('water', '💧 Water restrictions and dam levels') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('news', '📰 Cape Town news') + '</div>'
+    + '<div style="margin-top:4px">' + tick('warnings', '⚠️ Weather warnings (SA Weather Service)') + tick('outages', '⚡ City outages — water, electricity, refuse, roads') + tick('weather', '🌤️ Weather') + tick('water', '💧 Water restrictions and dam levels') + tick('localNews', '🏘️ News about our area (Table View, Blouberg…)') + tick('dunoonNews', '📍 Dunoon news, in a list of its own') + tick('news', '📰 Cape Town news') + '</div>'
     + lab('pt-l-area', 'Name of the area', '<input id="pt-l-area" maxlength="40" value="' + ptEsc(v.area) + '" style="' + inCss + ';margin-top:4px">', 'Shown as “Around …”.')
     + lab('pt-l-sub', 'Suburbs that count as ours', '<textarea id="pt-l-sub" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.suburbs || []).join(', ')) + '</textarea>', 'City outages are shown only for these suburbs, spelt as the City does. Separate with commas.')
     + '<div style="display:flex;gap:8px">' + lab('pt-l-lat', 'Latitude', '<input id="pt-l-lat" inputmode="decimal" value="' + ptEsc(v.lat) + '" style="' + inCss + ';margin-top:4px">') + lab('pt-l-lon', 'Longitude', '<input id="pt-l-lon" inputmode="decimal" value="' + ptEsc(v.lon) + '" style="' + inCss + ';margin-top:4px">') + '</div>'
@@ -13727,7 +13730,7 @@ async function ptLEdit(){
     got = { on:c('pt-l-on'), area:g('pt-l-area').trim(), suburbs:g('pt-l-sub').split(/[,\n]/).map(function(s){ return s.trim().toUpperCase(); }).filter(Boolean).slice(0, 20),
       lat:parseFloat(g('pt-l-lat')), lon:parseFloat(g('pt-l-lon')), warnArea:g('pt-l-warn').trim(),
       news:g('pt-l-news').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 5), newsWords:g('pt-l-words').trim(), localWords:g('pt-l-lw').trim(),
-      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), water:c('pt-l-s-water'), localNews:c('pt-l-s-localNews'), news:c('pt-l-s-news') } };
+      show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), water:c('pt-l-s-water'), localNews:c('pt-l-s-localNews'), dunoonNews:c('pt-l-s-dunoonNews'), news:c('pt-l-s-news') } };
     var ln = function(id){ return g(id).split(/\n/).map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 10); };
     got.waterRules = { level:g('pt-l-wl').trim(), days:[0,1,2,3,4,5,6].filter(function(k){ return c('pt-l-wd-' + k); }), can:ln('pt-l-wc'), cant:ln('pt-l-wx') };
     var lf = g('pt-l-lf').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 6); if(lf.length) got.localFeeds = lf;      // empty: the server's own searches

@@ -17,7 +17,12 @@
 //   localNews  Stories about our own area: Google News and Bing News searches for Table View,
 //            Blouberg and the suburbs around (no key), plus any story in the feeds above,
 //            kept only when it names one of the local words. Goes back 3 weeks, since
-//            local stories are fewer.
+//            local stories are fewer. Stories about Dunoon are left out here: they have their own list.
+//   dunoonNews  Stories about Dunoon, the settlement next to Table View, in a list of their own:
+//            a Google News search for Dunoon together with a Cape Town word (there is a town called
+//            Dunoon in Scotland, which a plain search is full of) and a Bing News search for
+//            Dunoon Cape Town, plus any story in the feeds above whose headline names Dunoon.
+//            Scottish stories are dropped by word. Goes back 30 days, since there are few.
 
 export const DEFAULTS = {
   on: true,
@@ -50,8 +55,15 @@ export const DEFAULTS = {
     "https://www.bing.com/news/search?q=%22Table+View%22+Cape+Town&format=rss",
     "https://www.bing.com/news/search?q=Blouberg+Cape+Town&format=rss",
   ],
-  localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Dunoon, Marine Drive, Otto du Plessis",
-  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, news: true },
+  localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Marine Drive, Otto du Plessis",
+  dunoonFeeds: [
+    "https://news.google.com/rss/search?q=(Dunoon%20OR%20%22Du%20Noon%22)%20(%22Cape%20Town%22%20OR%20%22Table%20View%22%20OR%20Milnerton%20OR%20MyCiTi%20OR%20%22Western%20Cape%22%20OR%20SAPS%20OR%20Blouberg)%20-Argyll%20-Scotland%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://www.bing.com/news/search?q=Dunoon+%22Cape+Town%22&format=rss",
+  ],
+  dunoonWords: "Dunoon, Du Noon",
+  // Stories naming one of these are about Dunoon in Scotland, not ours
+  dunoonNot: "Argyll, Bute, Scotland, Scottish, Cowal, Oban, Holy Loch, Helensburgh, Clyde, Glasgow, Highland, Burgh Hall, Scottish News, Dunoon Observer",
+  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true },
 };
 
 export const SOURCES = {
@@ -60,6 +72,7 @@ export const SOURCES = {
   weather: { ttl: 30 * 60e3 },
   water: { ttl: 3 * 3600e3 },
   localNews: { ttl: 15 * 60e3 },
+  dunoonNews: { ttl: 15 * 60e3 },
   news: { ttl: 15 * 60e3 },
 };
 
@@ -105,6 +118,9 @@ export function cleanSettings(v) {
     waterRules: cleanWater(v.waterRules),
     localFeeds: "localFeeds" in v ? list(v.localFeeds, 6, httpUrl) : DEFAULTS.localFeeds.slice(),
     localWords: str(v.localWords, 400) || DEFAULTS.localWords,
+    dunoonFeeds: "dunoonFeeds" in v ? list(v.dunoonFeeds, 4, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
+    dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
+    dunoonNot: DEFAULTS.dunoonNot,
     show,
   };
 }
@@ -221,14 +237,29 @@ export function localWordsRe(words) {
     .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]*"));
   return ws.length ? new RegExp("(^|[^a-z])(" + ws.join("|") + ")($|[^a-z])", "i") : null;
 }
-export function pickLocal(lists, words, now = Date.now()) {
-  const re = localWordsRe(words); if (!re) return [];
+const newestFirstUnique = (items, n) => {
   const seenL = new Set(), seenT = new Set();
-  return [].concat(...lists)
-    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text))
-    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
-    .filter((n) => { const t = normName(n.title).slice(0, 60); if (seenL.has(n.link) || seenT.has(t)) return false; seenL.add(n.link); seenT.add(t); return true; })
-    .slice(0, 15);
+  return items.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .filter((x) => { const t = normName(x.title).slice(0, 60); if (seenL.has(x.link) || seenT.has(t)) return false; seenL.add(x.link); seenT.add(t); return true; })
+    .slice(0, n);
+};
+// notWords: stories naming one of these are left out (Dunoon stories, which have their own list)
+export function pickLocal(lists, words, now = Date.now(), notWords = "") {
+  const re = localWordsRe(words); if (!re) return [];
+  const not = localWordsRe(notWords);
+  return newestFirstUnique([].concat(...lists)
+    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text) && !(not && not.test(n.title + " " + n.text))), 15);
+}
+// Dunoon: everything its own searches find (they already ask for Dunoon with a Cape Town word), and from
+// the other feeds only stories that name Dunoon. Scottish Dunoon stories are dropped either way.
+export function pickDunoon(ownLists, otherLists, words, notWords, now = Date.now()) {
+  const re = localWordsRe(words); if (!re) return [];
+  const not = localWordsRe(notWords);
+  const recent = (n) => !n.at || now - Date.parse(n.at) < 30 * 86400e3;
+  const ours = (n) => !(not && not.test(n.title + " " + n.text + " " + n.source));
+  const own = [].concat(...ownLists).filter((n) => recent(n) && ours(n) && (re.test(n.title + " " + n.text) || /news\.google\./i.test(n.link)));
+  const other = [].concat(...otherLists).filter((n) => recent(n) && ours(n) && re.test(n.title + " " + n.text));
+  return newestFirstUnique(own.concat(other), 10);
 }
 
 // ── Water: dam levels and the restriction level, read off the City's own pages ───────

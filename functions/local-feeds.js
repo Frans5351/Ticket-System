@@ -2,7 +2,7 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, news, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, errors }
 //
 // Each source is fetched here (never by the page) and kept in Netlify Blobs with its
 // own freshness: outages 10 min, warnings and news 15 min, weather 30 min.
@@ -15,7 +15,7 @@
 import { getStore } from "@netlify/blobs";
 import { getConfig } from "./_passkey-shared.js";
 import {
-  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
+  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, pickDunoon, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
   openMeteoUrl, parseWeather,
 } from "./_local-feeds-shared.js";
 
@@ -69,7 +69,16 @@ const FETCHERS = {
     if (!urls.length) return [];
     const got = await Promise.allSettled(urls.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
     if (got.every((x) => x.status === "rejected")) throw got[0].reason;
-    return pickLocal(got.filter((x) => x.status === "fulfilled").map((x) => x.value), s.localWords);
+    return pickLocal(got.filter((x) => x.status === "fulfilled").map((x) => x.value), s.localWords, Date.now(), s.show.dunoonNews ? s.dunoonWords : "");
+  },
+  async dunoonNews(s) {
+    const own = s.dunoonFeeds, other = s.localFeeds.concat(s.news);
+    if (!own.length && !other.length) return [];
+    const read = (u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname));
+    const got = await Promise.allSettled(own.concat(other).map(read));
+    if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+    const ok = (x) => (x.status === "fulfilled" ? x.value : []);
+    return pickDunoon(got.slice(0, own.length).map(ok), got.slice(own.length).map(ok), s.dunoonWords, s.dunoonNot);
   },
   async news(s) {
     if (!s.news.length) return [];
