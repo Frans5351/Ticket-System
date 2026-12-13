@@ -86,7 +86,7 @@ const FETCHERS = {
   async myciti(s) {
     const [h, n] = await Promise.allSettled([get(URLS.myciti, "text"), feeds(s.mycitiFeeds)]);
     if (h.status === "rejected" && n.status === "rejected") throw h.reason;
-    return pickMyCiti(h.status === "fulfilled" ? parseMyCiti(h.value) : {}, val(n) || []);
+    return pickMyCiti(h.status === "fulfilled" ? parseMyCiti(h.value) : { diag: { err: String(h.reason && h.reason.message || h.reason).slice(0, 80) } }, val(n) || []);
   },
   async refuse(s) { return pickRefuse(await feeds(s.refuseFeeds)); },
   async fuel(s) { return { next: nextFuelChange(), news: pickFuel(await feeds(s.fuelFeeds)) }; },
