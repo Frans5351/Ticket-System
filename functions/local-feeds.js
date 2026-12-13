@@ -22,7 +22,7 @@ import {
   cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, pickDunoon, pickJoburg, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
   openMeteoUrl, parseWeather, isUrgent,
 } from "./_local-feeds-shared.js";
-import { MEMO_KEY, AI_LISTS, decorate, digests } from "./_news-ai.js";
+import { MEMO_KEY, AI_LISTS, decorate, digests, aiStatus } from "./_news-ai.js";
 
 export const config = { path: "/api/local-feeds" };
 
@@ -139,6 +139,7 @@ export default async function handler(req) {
   try { memo = await getStore("local-feeds").get(MEMO_KEY, { type: "json" }); } catch { memo = null; }
   const now = Date.now();
   out.digests = digests(memo, now);
+  out.ai = aiStatus(memo);
   for (const k of Object.keys(FETCHERS)) {
     const c = s.show[k] ? cache.src[k] : null;
     out[k] = c ? (k in AI_LISTS ? decorate(k, c.data, memo, isUrgent, now) : c.data) : null;
