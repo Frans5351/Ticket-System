@@ -12501,6 +12501,16 @@ function ptWaLink(text, label, plain){
   return '<a class="pt-wa" href="https://wa.me/?text=' + encodeURIComponent(text) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;text-decoration:none;font:700 13.5px var(--sans);color:var(--green,#1e9e6a);'
     + (plain ? 'padding:8px 2px' : 'padding:8px 14px;border-radius:10px;border:1.5px solid var(--green-bd,rgba(74,222,158,.5));background:var(--green-bg,rgba(74,222,158,.12))') + '">' + PT_WA_ICON + '<span>' + (label || 'Share on WhatsApp') + '</span></a>';
 }
+// A link with &open=water (the meter-reading notice) opens the full report page and brings the
+// 💧 Water meter reading row into view, lit up for a moment, so residents still see the rest of the page.
+var PT_OPEN_METER = (function(){ try { var v = new URLSearchParams(location.search).get('open'); return v === 'water' || v === 'elec' ? v : ''; } catch(e){ return ''; } })();
+function ptShowMeterBtn(){
+  var k = PT_OPEN_METER; if(!k) return; PT_OPEN_METER = '';
+  var go = function(){ var el = document.getElementById(k === 'water' ? 'pt-water-btn' : 'pt-elec-btn'); if(!el) return false;
+    try { el.scrollIntoView({ behavior:'smooth', block:'center' }); } catch(e){}
+    el.style.transition = 'box-shadow .3s'; el.style.boxShadow = '0 0 0 3px var(--accent)'; setTimeout(function(){ el.style.boxShadow = ''; }, 3500); return true; };
+  setTimeout(function(){ if(!go()) setTimeout(go, 1200); }, 700);      // after the notices and rows above it have drawn
+}
 // A shared link carries &issue=<number>: open the list on that issue and bring it into view.
 function ptDeep(){
   if(!PT_DEEP || !PT.list) return; var k = PT_DEEP; PT_DEEP = '';
@@ -12674,6 +12684,7 @@ function ptInject(){
       ptRLoad().then(ptFlowRender);
     }
     ptRender(); ptLoad().then(function(){ ptDeep(); ptRender(); ptDeepShow(); });
+    ptShowMeterBtn();
     ['em', 'ag', 'cs'].forEach(function(k){ ptCRender(k); ptCLoad(k).then(function(){ ptCRender(k); }); });
     ptDRender(); ptDLoad().then(ptDRender);
     ptWLoad().then(ptWRender);
@@ -13414,11 +13425,11 @@ async function ptDEdit(){
 // date); empty means it stays up. Until a list is saved, the standing meter-reading notice shows.
 // Once a list has been saved it is used as it is — an empty one means no notices.
 var PT_N = { key:'report_notices', max:10,
-  def:[ { title:'Water meter readings: 15th to 18th of each month', text:'Please send your water meter reading between the 15th and the 18th of every month, in one of two ways:\n1. In the app: {water-link}\n2. By email to Ruaan Rossouw at Davies: ruaan@daviesgroup.co.za. Please put “Park Manor” and your unit number in the email subject.', until:'' } ],
+  def:[ { title:'Water meter readings: 15th to 18th of each month', text:'Please send your water meter reading between the 15th and the 18th of every month, in one of two ways:\n1. In the app: open {water-link} and tap \u201c💧 Water meter reading\u201d\n2. By email to Ruaan Rossouw at Davies: ruaan@daviesgroup.co.za. Please put “Park Manor” and your unit number in the email subject.', until:'' } ],
   // the standing notice's earlier wording pointed at "the two meter-reading buttons below", which a shared link doesn't have
   oldText:'Please send your water and electricity meter readings between the 15th and the 18th of every month, using the two meter-reading buttons below.' };
-// "{water-link}" in a notice becomes this site's water meter reading link
-function ptNLinks(t){ var u = ''; try { u = location.origin + location.pathname + '?water' + (typeof schemeLinkSuffix === 'function' ? schemeLinkSuffix() : ''); } catch(e){} return String(t || '').replace(/\{water-link\}/g, u); }
+// "{water-link}" in a notice becomes a link to this report page that brings the water meter reading row into view
+function ptNLinks(t){ var u = ''; try { u = ptPageLink() + '&open=water'; } catch(e){} return String(t || '').replace(/\{water-link\}/g, u); }
 PT.n = { list:null, custom:false };
 function ptToday(){
   try { var s = new Date().toLocaleDateString('en-CA', { timeZone:'Africa/Johannesburg' }); if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; } catch(e){}
