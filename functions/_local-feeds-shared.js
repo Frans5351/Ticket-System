@@ -23,9 +23,11 @@
 //            Dunoon in Scotland, which a plain search is full of) and a Bing News search for
 //            Dunoon Cape Town, plus any story in the feeds above whose headline names Dunoon.
 //            Scottish stories are dropped by word. Goes back 30 days, since there are few.
-//   joburgNews  Johannesburg politics and council news: Google News searches for the City of
-//            Johannesburg, its council and mayor, and the parties in it. Kept only when the headline
-//            names a council or politics word, so the City's own event notices drop out. Last 7 days.
+//   joburgNews  One Johannesburg list: politics and council news (Google News searches for the City
+//            of Johannesburg, its council and mayor, and the parties in it) plus the city's current
+//            problems: power and water outages, roads, refuse (searches for outages in Joburg and for
+//            City Power, Johannesburg Water, Rand Water, Pikitup and the JRA). Kept only when the
+//            headline names a council, politics or service word, so event notices drop out. Last 7 days.
 //
 // Direct sources (Dec 2026): besides the Google/Bing searches, the lists read NovaNews (where
 // TygerBurger and Table Talk now publish: its Table View and Dunoon tag feeds and its main feed),
@@ -36,6 +38,8 @@
 // and functions/_news-ai.js adds a one-line summary per story and a short digest per list when an
 // Anthropic API key is set.
 
+// The Joburg words before outages were added (Dec 2026): a saved copy of exactly this is upgraded.
+const OLD_JOBURG_WORDS = "council, councillor, councillors, mayor, mayoral, MMC, coalition, speaker, caucus, by-election, ANC, DA, EFF, ActionSA, Patriotic Alliance, PA, IFP, MK, budget, tariff, tariffs, municipal, metro, City of Johannesburg, City of Joburg, Joburg Water, Johannesburg Water, City Power, Mashaba, Gauteng";
 export const DEFAULTS = {
   on: true,
   area: "Table View",
@@ -90,8 +94,11 @@ export const DEFAULTS = {
   joburgFeeds: [
     "https://news.google.com/rss/search?q=(%22City%20of%20Johannesburg%22%20OR%20%22Joburg%20council%22%20OR%20%22Johannesburg%20council%22%20OR%20%22Joburg%20mayor%22%20OR%20%22Johannesburg%20mayor%22%20OR%20%22Joburg%20mayoral%22)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://news.google.com/rss/search?q=(Joburg%20OR%20Johannesburg)%20(council%20OR%20councillor%20OR%20coalition%20OR%20MMC%20OR%20ActionSA%20OR%20ANC%20OR%20DA%20OR%20EFF%20OR%20%22by-election%22%20OR%20budget)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    // current problems: power and water outages, roads, refuse (City Power, Johannesburg Water, Rand Water, Eskom, JRA, Pikitup)
+    "https://news.google.com/rss/search?q=(Joburg%20OR%20Johannesburg%20OR%20Soweto%20OR%20Midrand%20OR%20Randburg%20OR%20Sandton)%20(outage%20OR%20outages%20OR%20%22power%20cut%22%20OR%20blackout%20OR%20%22no%20water%22%20OR%20%22water%20supply%22%20OR%20%22burst%20pipe%22%20OR%20%22load%20reduction%22%20OR%20sinkhole%20OR%20potholes%20OR%20%22traffic%20lights%22%20OR%20%22service%20delivery%22)%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=(%22City%20Power%22%20OR%20%22Johannesburg%20Water%22%20OR%20%22Joburg%20Water%22%20OR%20%22Rand%20Water%22%20OR%20Pikitup%20OR%20%22Johannesburg%20Roads%20Agency%22)%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
-  joburgWords: "council, councillor, councillors, mayor, mayoral, MMC, coalition, speaker, caucus, by-election, ANC, DA, EFF, ActionSA, Patriotic Alliance, PA, IFP, MK, budget, tariff, tariffs, municipal, metro, City of Johannesburg, City of Joburg, Joburg Water, Johannesburg Water, City Power, Mashaba, Gauteng",
+  joburgWords: "council, councillor, councillors, mayor, mayoral, MMC, coalition, speaker, caucus, by-election, ANC, DA, EFF, ActionSA, Patriotic Alliance, PA, IFP, MK, budget, tariff, tariffs, municipal, metro, City of Johannesburg, City of Joburg, Joburg Water, Johannesburg Water, City Power, Mashaba, Gauteng, outage, outages, power cut, power cuts, power outage, blackout, blackouts, no power, no electricity, electricity, substation, cable theft, load reduction, load shedding, Eskom, water, no water, water outage, water outages, water supply, water cut, water cuts, burst pipe, pipe burst, reservoir, Rand Water, sewage, sinkhole, pothole, potholes, traffic lights, JRA, Pikitup, refuse, service delivery, protest, protests, flood, flooding, fire, crisis",
   show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true },
 };
 
@@ -157,8 +164,8 @@ export function cleanSettings(v) {
     dunoonFeeds: "dunoonFeeds" in v && !sameList(list(v.dunoonFeeds, 6, httpUrl), DEFAULTS.dunoonFeeds.slice(0, 2)) ? list(v.dunoonFeeds, 6, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
     dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
     dunoonNot: DEFAULTS.dunoonNot,
-    joburgFeeds: "joburgFeeds" in v ? list(v.joburgFeeds, 4, httpUrl) : DEFAULTS.joburgFeeds.slice(),
-    joburgWords: str(v.joburgWords, 600) || DEFAULTS.joburgWords,
+    joburgFeeds: "joburgFeeds" in v && !sameList(list(v.joburgFeeds, 6, httpUrl), DEFAULTS.joburgFeeds.slice(0, 2)) ? list(v.joburgFeeds, 6, httpUrl) : DEFAULTS.joburgFeeds.slice(),
+    joburgWords: (str(v.joburgWords, 1200) && str(v.joburgWords, 1200) !== OLD_JOBURG_WORDS) ? str(v.joburgWords, 1200) : DEFAULTS.joburgWords,
     show,
   };
 }
@@ -345,7 +352,7 @@ export function pickDunoon(ownLists, otherLists, words, notWords, now = Date.now
 // Joburg: stories from the last 7 days whose headline names a council or politics word.
 export function pickJoburg(lists, words, now = Date.now()) {
   const re = localWordsRe(words); if (!re) return [];
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 7 * 86400e3) && re.test(n.title)), 12);
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 7 * 86400e3) && re.test(n.title)), 15);
 }
 
 // ── Water: dam levels and the restriction level, read off the City's own pages ───────
