@@ -198,11 +198,19 @@ function decode(s) {
 function tag(xml, name) { const m = new RegExp("<(?:\\w+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?" + name + ">", "i").exec(xml); return m ? m[1] : ""; }
 function tags(xml, name) { const re = new RegExp("<(?:\\w+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?" + name + ">", "gi"), out = []; let m; while ((m = re.exec(xml))) out.push(m[1]); return out; }
 
+// Outlet names as people know them: "Dunoon Archives | NovaNews" → "NovaNews", "https://novanews.co.za/" → "NovaNews".
+const KNOWN = { "novanews.co.za": "NovaNews", "capetownetc.com": "Cape Town ETC", "capetown.gov.za": "City of Cape Town", "saps.gov.za": "SAPS", "South African Police Service": "SAPS" };
+export function niceSource(s) {
+  s = String(s || "").trim();
+  if (/\|/.test(s)) s = s.split("|").pop().trim();
+  const host = s.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/.*$/, "");
+  return KNOWN[s] || KNOWN[host] || (/^[\w-]+(\.[\w-]+)+$/.test(host) && !/\s/.test(s) ? host : s);
+}
 export function parseFeed(xml, source = "") {
   xml = String(xml || "");
   const items = [];
   const isAtom = !/<item[\s>]/i.test(xml) && /<entry[\s>]/i.test(xml);
-  const channelTitle = str(decode(tag(xml.replace(/<(item|entry)[\s>][\s\S]*$/i, ""), "title")), 60) || source;
+  const channelTitle = niceSource(str(decode(tag(xml.replace(/<(item|entry)[\s>][\s\S]*$/i, ""), "title")), 60) || source);
   for (const raw of tags(xml, isAtom ? "entry" : "item")) {
     let link = decode(tag(raw, "link")).trim();
     if (!link) { const m = /<link[^>]*href="([^"]+)"/i.exec(raw); if (m) link = decode(m[1]); }
@@ -214,7 +222,7 @@ export function parseFeed(xml, source = "") {
     if (!title || !httpUrl(link)) continue;
     const desc = decode(tag(raw, "description") || tag(raw, "summary")).replace(/\s*The post .{0,300}? appeared first on .{0,80}?\.?\s*$/i, "");   // WordPress footer
     const text = /news\.google\./i.test(link) ? "" : str(desc, 220);   // Google's description is only the headline again
-    items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: src || channelTitle, text });
+    items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: niceSource(src) || channelTitle, text });
   }
   return items;
 }
