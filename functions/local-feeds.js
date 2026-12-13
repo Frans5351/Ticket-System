@@ -2,7 +2,8 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, tshwaneNews, gqeberhaNews, afriforumNews, digests, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, sea, beaches, traffic, myciti, refuse, fuel,
+//                                     localNews, dunoonNews, news, joburgNews, tshwaneNews, gqeberhaNews, afriforumNews, digests, errors }
 //
 // News stories may carry also: [{source, link}] (the same story from other outlets), sum (a one-line
 // summary) and urgent: true (our own lists only); digests is { list: "What's happening" text }.
@@ -21,6 +22,7 @@ import { getConfig } from "./_passkey-shared.js";
 import {
   cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, pickDunoon, pickJoburg, pickAfriforum, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
   openMeteoUrl, parseWeather, isUrgent,
+  marineUrl, windUrl, parseSea, parseBeaches, pickSharks, parseRoadAlerts, pickTraffic, parseMyCiti, pickMyCiti, pickRefuse, pickFuel, nextFuelChange,
 } from "./_local-feeds-shared.js";
 import { MEMO_KEY, AI_LISTS, decorate, digests, aiStatus } from "./_news-ai.js";
 
@@ -56,7 +58,38 @@ async function cityNews(feeds, words) {
   if (got.every((x) => x.status === "rejected")) throw got[0].reason;
   return pickJoburg(got.filter((x) => x.status === "fulfilled").map((x) => x.value), words);
 }
+// Read several RSS feeds; fails only when every one of them fails.
+async function feeds(urls) {
+  if (!urls.length) return [];
+  const got = await Promise.allSettled(urls.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
+  if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+  return got.filter((x) => x.status === "fulfilled").map((x) => x.value);
+}
+const val = (x) => (x.status === "fulfilled" ? x.value : null);
 const FETCHERS = {
+  async sea(s) {
+    const [m, w] = await Promise.allSettled([get(marineUrl(s)), get(windUrl(s))]);
+    if (m.status === "rejected" && w.status === "rejected") throw m.reason;
+    return parseSea(val(m), val(w));
+  },
+  async beaches(s) {
+    const [b, a, sh] = await Promise.allSettled([get(URLS.beaches), get(URLS.beachAlerts), feeds(s.sharkFeeds)]);
+    if (b.status === "rejected") throw b.reason;
+    return Object.assign(parseBeaches(b.value, val(a), s.beachCodes), { sharks: sh.status === "fulfilled" ? pickSharks(sh.value) : [] });
+  },
+  async traffic(s) {
+    const [u, p, n] = await Promise.allSettled([get(URLS.outagesUnplanned), get(URLS.outagesPlanned), feeds(s.trafficFeeds)]);
+    if ([u, p, n].every((x) => x.status === "rejected")) throw u.reason;
+    const recs = [].concat(...[u, p].map((x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value : [])));
+    return { roads: parseRoadAlerts(recs, s.trafficSuburbs), news: n.status === "fulfilled" ? pickTraffic(n.value) : [] };
+  },
+  async myciti(s) {
+    const [h, n] = await Promise.allSettled([get(URLS.myciti, "text"), feeds(s.mycitiFeeds)]);
+    if (h.status === "rejected" && n.status === "rejected") throw h.reason;
+    return pickMyCiti(h.status === "fulfilled" ? parseMyCiti(h.value) : {}, val(n) || []);
+  },
+  async refuse(s) { return pickRefuse(await feeds(s.refuseFeeds)); },
+  async fuel(s) { return { next: nextFuelChange(), news: pickFuel(await feeds(s.fuelFeeds)) }; },
   async outages(s) {
     const lists = await Promise.allSettled([get(URLS.outagesUnplanned), get(URLS.outagesPlanned)]);
     if (lists.every((x) => x.status === "rejected")) throw lists[0].reason;

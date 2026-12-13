@@ -205,6 +205,11 @@ export function cleanSettings(v) {
     afriforumFeeds: "afriforumFeeds" in v ? list(v.afriforumFeeds, 8, httpUrl) : DEFAULTS.afriforumFeeds.slice(),
     joburgWords: (str(v.joburgWords, 1200) && str(v.joburgWords, 1200) !== OLD_JOBURG_WORDS) ? str(v.joburgWords, 1200) : DEFAULTS.joburgWords,
     cityExtraWords: DEFAULTS.cityExtraWords,
+    // sea, beaches, traffic, MyCiTi, refuse and fuel (see the end of this file)
+    beachCodes: list(v.beachCodes, 8, (c) => (/^[A-Z0-9]{2,12}$/.test(str(c, 12).toUpperCase()) ? str(c, 12).toUpperCase() : "")).length ? list(v.beachCodes, 8, (c) => (/^[A-Z0-9]{2,12}$/.test(str(c, 12).toUpperCase()) ? str(c, 12).toUpperCase() : "")) : DEFAULTS.beachCodes.slice(),
+    trafficSuburbs: list(v.trafficSuburbs, 50, (x) => normName(x).slice(0, 40)).length ? list(v.trafficSuburbs, 50, (x) => normName(x).slice(0, 40)) : DEFAULTS.trafficSuburbs.slice(),
+    sharkFeeds: DEFAULTS.sharkFeeds.slice(), trafficFeeds: DEFAULTS.trafficFeeds.slice(), mycitiFeeds: DEFAULTS.mycitiFeeds.slice(),
+    refuseFeeds: DEFAULTS.refuseFeeds.slice(), fuelFeeds: DEFAULTS.fuelFeeds.slice(),
     show,
   };
 }
@@ -428,4 +433,205 @@ export function parseRestrictionLevel(html) {
   const t = pageText(html);
   const m = /Level\s*([0-9]{1,2}[A-Ba-b]?)\s+water restrictions[^.|]{0,80}?(?:in place|apply|applies|effect|from)/i.exec(t) || /(?:currently|now) on Level\s*([0-9]{1,2}[A-Ba-b]?)/i.exec(t);
   return m ? "Level " + m[1].toUpperCase() : "";
+}
+
+// ── Around the house: sea and beach, traffic, MyCiTi, refuse and the fuel price (Dec 2026) ─────────
+// All free and keyless:
+//   sea      Open-Meteo marine (waves, swell, sea temperature, sea level incl. tides) for the sea off the
+//            complex, and Open-Meteo forecast for the wind and UV. The tide times come from the modelled
+//            sea level, so they are approximate (to within about half an hour).
+//   beaches  The City's Cape Town Beach Alerts site (beachalerts.capetown.gov.za): the latest water-quality
+//            sample and the 365-day rating for our nearest beaches, and its coastal alerts (red tide, wrecks,
+//            closures). Shark Spotters only work on the False Bay and Peninsula beaches and publish no open
+//            feed, so for sharks there is a news search for shark sightings on our side of the coast.
+//   traffic  City service alerts for roads (roadworks, closures) in and around our suburbs, plus news
+//            searches for crashes and closures on our roads (N1, N7, R27, Marine Drive, Otto du Plessis…).
+//   myciti   MyCiTi's own website: the service alerts in its header and its media releases, plus a news search.
+//   refuse   City media releases and news about refuse collection (festive season, public holidays, drop-offs).
+//            The collection days themselves are the trustees' weekly reminders on the page.
+//   fuel     News searches for the monthly petrol and diesel price change.
+URLS.marine = "https://marine-api.open-meteo.com/v1/marine";
+URLS.beaches = "https://beachalerts.capetown.gov.za/api/beaches";
+URLS.beachAlerts = "https://beachalerts.capetown.gov.za/api/alerts";
+URLS.myciti = "https://www.myciti.org.za/en/contact/media-releases/";
+const GN = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=en-ZA&gl=ZA&ceid=ZA%3Aen";
+Object.assign(DEFAULTS, {
+  // Beach Alerts codes, nearest first: Table View, Big Bay, Small Bay, Milnerton Lighthouse, Melkbosstrand
+  beachCodes: ["XCN06", "XCN12", "CN37", "XCN04", "XCN07"],
+  sharkFeeds: [GN('shark (Blouberg OR Bloubergstrand OR "Table View" OR "Big Bay" OR Melkbosstrand OR Milnerton OR "West Coast" OR "Cape Town") when:14d')],
+  // City road alerts in these suburbs count as "our roads" (wider than the outage suburbs: where people drive)
+  trafficSuburbs: ["TABLE VIEW", "FLAMINGO VLEI", "BLOUBERG RISE", "PARKLANDS", "SUNNINGDALE", "BAYSIDE", "BLOUBERGRANT", "BLOUBERGSTRAND", "BIG BAY", "WEST BEACH", "SANDDRIFT", "MILNERTON", "MILNERTON RIDGE", "MONTAGUE GARDENS", "MARCONI BEAM", "JOE SLOVO PARK", "DUNOON", "KILLARNEY GARDENS", "MELKBOSSTRAND", "SUMMER GREENS", "RUGBY", "BROOKLYN", "YSTERPLAAT", "CENTURY CITY", "RIVERGATE", "POTSDAM", "SUNSET BEACH", "VAN RIEBEECKSTRAND", "WOODBRIDGE ISLAND", "TYGERHOF", "PHOENIX", "SANDOWN", "PAARDEN EILAND", "MAITLAND"],
+  trafficFeeds: [
+    GN('(N1 OR N7 OR R27 OR M5 OR "Marine Drive" OR "Otto du Plessis" OR "Koeberg Road" OR "Blaauwberg Road" OR "Potsdam Road" OR "Racecourse Road") "Cape Town" (crash OR collision OR accident OR "road closed" OR "road closure" OR "lane closure" OR overturned OR traffic OR congestion OR "traffic lights") when:2d'),
+    GN('("Table View" OR Milnerton OR Parklands OR Blouberg OR Bloubergstrand OR "Montague Gardens" OR Dunoon OR Melkbosstrand OR "Century City") (crash OR collision OR accident OR "road closed" OR "road closure" OR overturned OR traffic OR roadworks) when:3d'),
+  ],
+  mycitiFeeds: [GN("MyCiTi when:7d")],
+  refuseFeeds: [
+    GN('site:capetown.gov.za/media-and-news (refuse OR waste OR "drop-off" OR landfill OR "Christmas boxes") when:45d'),
+    GN('"refuse collection" "Cape Town" when:21d'),
+  ],
+  fuelFeeds: [GN('("petrol price" OR "diesel price" OR "fuel price" OR "fuel prices" OR "petrol prices" OR "diesel prices") when:10d')],
+});
+Object.assign(DEFAULTS.show, { sea: true, beaches: true, traffic: true, myciti: true, refuse: true, fuel: true });
+Object.assign(SOURCES, { sea: { ttl: 30 * 60e3 }, beaches: { ttl: 60 * 60e3 }, traffic: { ttl: 5 * 60e3 }, myciti: { ttl: 10 * 60e3 }, refuse: { ttl: 60 * 60e3 }, fuel: { ttl: 60 * 60e3 } });
+// ── Sea: waves, sea temperature, tides, wind and UV ──
+export function marineUrl(s) {
+  const q = new URLSearchParams({
+    latitude: String(s.lat), longitude: String(s.lon), timezone: "Africa/Johannesburg", forecast_days: "3", cell_selection: "sea",
+    current: "wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature",
+    hourly: "sea_level_height_msl",
+  });
+  return URLS.marine + "?" + q;
+}
+export function windUrl(s) {
+  const q = new URLSearchParams({
+    latitude: String(s.lat), longitude: String(s.lon), timezone: "Africa/Johannesburg", forecast_days: "2", wind_speed_unit: "kmh",
+    current: "wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day",
+    hourly: "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+    daily: "uv_index_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant",
+  });
+  return URLS.openMeteo + "?" + q;
+}
+const POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+export const compass = (deg) => (Number.isFinite(Number(deg)) && deg !== null ? POINTS[Math.round(((Number(deg) % 360) + 360) % 360 / 22.5) % 16] : "");
+// High and low tides from the hourly sea level: each turning point, its time refined between the hours.
+export function tideTurns(times, levels, fromLocal = "") {
+  const out = [];
+  for (let i = 1; i < (levels || []).length - 1; i++) {
+    const a = levels[i - 1], b = levels[i], c = levels[i + 1];
+    if (![a, b, c].every((x) => typeof x === "number")) continue;
+    const high = b > a && b >= c, low = b < a && b <= c;
+    if (!high && !low) continue;
+    const den = a - 2 * b + c, off = den ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * den))) : 0;
+    const t = Date.parse(times[i] + ":00Z") + off * 3600e3;                     // local time handled as if UTC
+    const at = new Date(t).toISOString().slice(0, 16);
+    if (fromLocal && at < fromLocal) continue;
+    if (out.length && out[out.length - 1].type === (high ? "high" : "low")) continue;
+    out.push({ type: high ? "high" : "low", at, h: Math.round((b - (off * (a - c)) / 4) * 100) / 100 });
+  }
+  return out.slice(0, 4);
+}
+export function parseSea(marine, wind) {
+  const out = {};
+  if (marine && marine.current) {
+    const m = marine.current;
+    Object.assign(out, { waves: m.wave_height, wavePeriod: m.wave_period, waveDir: compass(m.wave_direction), swell: m.swell_wave_height, swellPeriod: m.swell_wave_period, swellDir: compass(m.swell_wave_direction), seaTemp: m.sea_surface_temperature });
+    const h = marine.hourly || {};
+    out.tides = tideTurns(h.time || [], h.sea_level_height_msl || [], String(m.time || "").slice(0, 16));
+  }
+  if (wind && wind.current) {
+    const w = wind.current, d = wind.daily || {}, h = wind.hourly || {};
+    // this afternoon (12:00–18:00), when the wind usually picks up
+    const today = String(w.time || "").slice(0, 10), pm = [];
+    (h.time || []).forEach((t, i) => { if (t.slice(0, 10) === today && t.slice(11, 13) >= "12" && t.slice(11, 13) <= "18") pm.push(i); });
+    const max = (arr) => pm.reduce((m, i) => (typeof arr?.[i] === "number" && arr[i] > m ? arr[i] : m), 0);
+    const pmPeak = pm.reduce((best, i) => (best < 0 || (h.wind_speed_10m?.[i] || 0) > (h.wind_speed_10m?.[best] || 0) ? i : best), -1);
+    Object.assign(out, {
+      wind: w.wind_speed_10m, windDir: compass(w.wind_direction_10m), gusts: w.wind_gusts_10m, uv: w.uv_index, uvMax: d.uv_index_max?.[0],
+      pmWind: pm.length ? max(h.wind_speed_10m) : null, pmGusts: pm.length ? max(h.wind_gusts_10m) : null, pmDir: pmPeak >= 0 ? compass(h.wind_direction_10m?.[pmPeak]) : "",
+      tomorrowWind: d.wind_speed_10m_max?.[1], tomorrowDir: compass(d.wind_direction_10m_dominant?.[1]), tomorrowUv: d.uv_index_max?.[1],
+    });
+  }
+  if (!Object.keys(out).length) throw new Error("sea: unexpected reply");
+  return out;
+}
+
+// ── Beaches: the City's water-quality samples and coastal alerts for our beaches ──
+export function parseBeaches(list, alerts, codes, now = Date.now()) {
+  const all = Array.isArray(list) ? list : (list && Array.isArray(list.beaches) ? list.beaches : []);
+  if (!all.length) throw new Error("beaches: unexpected reply");
+  const want = codes.map((c) => String(c).toUpperCase());
+  const beaches = all.filter((b) => b && want.includes(String(b.code).toUpperCase()))
+    .sort((a, b) => want.indexOf(String(a.code).toUpperCase()) - want.indexOf(String(b.code).toUpperCase()))
+    .map((b) => ({
+      name: str(b.name, 60).replace(/^Tableview$/i, "Table View"), code: str(b.code, 12), flag: str(b.shortTermFlag || b.currentStatus, 12).toLowerCase(),
+      rating: str(b.longTermFlag, 20), sampled: str(b.lastSampleDate, 10), cfu: typeof b.enterococci === "number" ? b.enterococci : null,
+      link: "https://beachalerts.capetown.gov.za" + (/^\/[\w-]+$/.test(String(b.detailUrl || "")) ? b.detailUrl : ""),
+    }));
+  const al = (Array.isArray(alerts) ? alerts : []).filter((a) => a && (a.affectedBeachCodes || []).some((c) => want.includes(String(c).toUpperCase())))
+    .filter((a) => !a.activeUntil || Date.parse(a.activeUntil) > now)
+    .map((a) => ({
+      title: str(a.title, 160), text: str(a.message, 400), kind: str(a.subtype, 40), from: str(a.activeFrom, 40),
+      water: /affected/i.test(String(a.seawaterState)) && !/unaffected/i.test(String(a.seawaterState)),
+      beaches: (a.affectedBeachCodes || []).map((c) => { const b = beaches.find((x) => x.code.toUpperCase() === String(c).toUpperCase()); return b ? b.name : ""; }).filter(Boolean),
+    })).slice(0, 6);
+  return { beaches, alerts: al };
+}
+export function pickSharks(lists, now = Date.now()) {
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 14 * 86400e3) && /shark/i.test(n.title) && !/loan shark|card shark|sharks rugby|the sharks|sharks (?:beat|win|lose|thrash|edge|fall|claim|sign)|vs\.? sharks|sharks vs/i.test(n.title)), 5);
+}
+
+// ── Traffic: City road alerts around us and news of crashes and closures ──
+const ROAD_SERVICE = /road|traffic|transport|myciti|stormwater/i;
+export function parseRoadAlerts(records, suburbs, now = Date.now()) {
+  const roads = (Array.isArray(records) ? records : []).filter((r) => r && ROAD_SERVICE.test(String(r.service_area || "")) && !/water\s*&|sanitation/i.test(String(r.service_area || "")));
+  return parseOutages(roads, suburbs, now).map((o) => Object.assign(o, { service: o.service.replace(/\s*(&|and)\s*Stormwater$/i, "") }));
+}
+const TRAFFIC_RE = /crash|collision|accident|overturn|road closed|road closure|closures?\b|lane|traffic|congestion|gridlock|roadworks|road works|detour|delays?|pile-?up|pedestrian (?:killed|knocked)|truck|bus (?:crash|accident)|knocked down|hit-and-run|signals? out|traffic lights/i;
+export function pickTraffic(lists, now = Date.now()) {
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 3 * 86400e3) && TRAFFIC_RE.test(n.title)), 10);
+}
+
+// ── MyCiTi: the alerts in its site header and its media releases ──
+function lines(html) {
+  return decode(String(html || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<(br|\/p|\/h\d|\/li|\/div|\/a|\/span)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, "\n"))
+    .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+export function parseMyCiti(html, now = Date.now()) {
+  html = String(html || "");
+  // Header "Service Alerts": text, then date (dd/mm/yyyy) and time (hh:mm). Read from the alerts panel when it can be found.
+  const at = html.search(/id=["']nav-alerts["']/i), end = at >= 0 ? html.slice(at + 10).search(/id=["']nav-(announcements|search|journey)["']/i) : -1;
+  const alertHtml = at >= 0 ? html.slice(at, end > 0 ? at + 10 + end : at + 30000) : "";
+  const alerts = [];
+  const L = lines(alertHtml);
+  for (let i = 0; i + 1 < L.length; i++) {
+    const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(L[i + 1]);
+    if (!d || L[i].length < 12 || /^\d/.test(L[i]) && /^\d{1,2}:\d{2}$/.test(L[i])) continue;
+    const t = /^(\d{1,2}):(\d{2})$/.exec(L[i + 2] || "");
+    const iso = d[3] + "-" + d[2].padStart(2, "0") + "-" + d[1].padStart(2, "0") + "T" + (t ? t[1].padStart(2, "0") + ":" + t[2] : "12:00") + ":00+02:00";
+    if (now - Date.parse(iso) > 21 * 86400e3) continue;
+    alerts.push({ title: str(L[i], 300), at: new Date(Date.parse(iso)).toISOString(), link: URLS.myciti, source: "MyCiTi", text: "", alert: true });
+  }
+  // Media releases: links to /en/contact/media-releases/<slug>/ holding a heading, a date (yyyy-mm-dd) and a summary.
+  const rel = [], seen = new Set();
+  const re = /<a\b[^>]*href=["']((?:https?:\/\/(?:www\.)?myciti\.org\.za)?\/en\/contact\/media-releases\/[\w-]+\/?)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const link = new URL(m[1], "https://www.myciti.org.za").href;
+    if (seen.has(link)) continue;
+    const L2 = lines(m[2]);
+    const di = L2.findIndex((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+    if (di < 1) continue;
+    seen.add(link);
+    const when = Date.parse(L2[di] + "T12:00:00+02:00");
+    if (now - when > 30 * 86400e3) continue;
+    rel.push({ title: str(L2.slice(0, di).join(" "), 200), link, at: new Date(when).toISOString(), source: "MyCiTi", text: str(L2.slice(di + 1).join(" "), 220) });
+  }
+  return { alerts: alerts.slice(0, 6), releases: rel.slice(0, 8) };
+}
+export function pickMyCiti(site, lists, now = Date.now()) {
+  const news = [].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 7 * 86400e3) && /myciti/i.test(n.title));
+  return { alerts: site.alerts || [], news: newestFirstUnique((site.releases || []).concat(news), 10) };
+}
+
+// ── Refuse collection notices ──
+export function pickRefuse(lists, now = Date.now()) {
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 45 * 86400e3) && /refuse|waste|\bbins?\b|collection|drop-?off|landfill|recycl|christmas box/i.test(n.title)), 6);
+}
+
+// ── Fuel price news ──
+export function pickFuel(lists, now = Date.now()) {
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 10 * 86400e3) && /petrol|diesel|fuel price|fuel prices|fuel levy|paraffin|pump price/i.test(n.title) && !/\b(Kenya|Nigeria|India|Pakistan|UK|Britain|Australia|Zimbabwe|Zambia|Namibia|Botswana|Malawi|Ghana)\b/i.test(n.title)), 8);
+}
+// The new prices take effect on the first Wednesday of each month (announced a few days before).
+export function nextFuelChange(now = Date.now()) {
+  const d = new Date(now + 2 * 3600e3);                      // South African date
+  for (let k = 0; k < 2; k++) {
+    const y = d.getUTCFullYear(), mo = d.getUTCMonth() + k;
+    const first = new Date(Date.UTC(y, mo, 1)), wd = first.getUTCDay();
+    const wed = new Date(Date.UTC(y, mo, 1 + ((3 - wd + 7) % 7)));
+    const iso = wed.toISOString().slice(0, 10);
+    if (iso >= d.toISOString().slice(0, 10)) return iso;
+  }
+  return "";
 }
