@@ -12614,7 +12614,16 @@ function ptUnpark(){
   var form = document.getElementById('pt-form'); if(!form || !PT.park) return;
   form.appendChild(PT.park); PT.park = null; window._pubFiles = PT.parkFiles || []; PT.parkFiles = null;
 }
+// The electricity meter reading row is for signed-in trustees and admins only for now (Franco, Dec 2026):
+// residents send water readings; electricity is read by the trustees themselves.
+function ptElecAllowed(){ return typeof _currentRole !== 'undefined' && (_currentRole === 'admin' || _currentRole === 'trustee'); }
+function ptElecVis(){
+  var b = document.getElementById('pt-elec-btn'); if(!b) return;
+  var ok = ptElecAllowed(); b.style.display = ok ? '' : 'none';
+  if(!ok && PT.meter === 'elec') ptMeterToggle('elec');      // signed out with the form open: close it
+}
 function ptMeterPaint(){
+  ptElecVis();
   [['water', 'pt-water-btn', 'var(--info,#3b82c4)'], ['elec', 'pt-elec-btn', '#c8902a']].forEach(function(x){
     var b = document.getElementById(x[1]); if(!b) return; var on = PT.meter === x[0];
     b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.style.boxShadow = on ? '0 0 0 2.5px ' + x[2] : '';
@@ -12670,7 +12679,7 @@ function ptInject(){
         + '<div id="pt-c-em" style="margin-bottom:10px"></div><div id="pt-c-ag" style="margin-bottom:10px"></div><div id="pt-c-wcu" style="display:none;margin-bottom:10px"></div><div id="pt-c-cs" style="margin-bottom:10px"></div><div id="pt-c-doc" style="margin-bottom:10px"></div>'
         + '<div id="pt-meters">'
         +   ptRowHtml({ id:'pt-water-btn', kind:'water', icon:'💧', title:'Water meter reading', sub:'Send this month’s reading', controls:'pt-meter-panel', onclick:'ptMeterToggle(\'water\')', style:'margin-bottom:10px' })
-        +   ptRowHtml({ id:'pt-elec-btn', kind:'elec', icon:'⚡', title:'Electricity meter reading', sub:'Send this month’s reading', controls:'pt-meter-panel', onclick:'ptMeterToggle(\'elec\')', style:'margin-bottom:10px' })
+        +   ptRowHtml({ id:'pt-elec-btn', kind:'elec', icon:'⚡', title:'Electricity meter reading', sub:'Trustees: send this month’s reading', controls:'pt-meter-panel', onclick:'ptMeterToggle(\'elec\')', style:'margin-bottom:10px;display:none' })
         + '</div><div id="pt-meter-panel" style="display:none;margin-bottom:14px"></div>'
         + '<div id="pt-install" style="display:none;margin-bottom:14px"></div>'
         + '<div id="pt-share-page" style="margin-bottom:14px;text-align:center">' + ptWaLink(ptWaPageText(), 'Share this page on WhatsApp') + '</div>');
@@ -12684,7 +12693,8 @@ function ptInject(){
       ptRLoad().then(ptFlowRender);
     }
     ptRender(); ptLoad().then(function(){ ptDeep(); ptRender(); ptDeepShow(); });
-    ptShowMeterBtn();
+    ptShowMeterBtn(); ptElecVis();
+    if(typeof taRender === 'function' && !PT.elecHook){ PT.elecHook = true; var t0 = taRender; taRender = function(){ var r = t0.apply(this, arguments); try { ptElecVis(); } catch(e){} return r; }; }      // follows the sign-in and sign-out
     ['em', 'ag', 'cs'].forEach(function(k){ ptCRender(k); ptCLoad(k).then(function(){ ptCRender(k); }); });
     ptDRender(); ptDLoad().then(ptDRender);
     ptWLoad().then(ptWRender);
@@ -15450,7 +15460,7 @@ function muReadCard(u){
   var w = one(R.water, '💧', 'Water'), e = one(R.elec, '⚡', 'Electricity'), base = location.pathname, sfx = (typeof schemeLinkSuffix === 'function') ? schemeLinkSuffix() : '';
   var h = '<div class="mu-card"><div class="mu-h"><b>Meter readings</b><span>sent 15–18 each month</span></div><div class="mu-st"><div class="mu-s ' + w.cls + '">' + w.html + '</div><div class="mu-s ' + e.cls + '">' + e.html + '</div></div>';
   if(w.need) h += '<a class="mu-go" href="' + base + '?water' + sfx + '" onclick="muGoRead(\'wr\',\'' + fnEsc(k) + '\')">💧 Send water reading</a>';
-  if(e.need) h += '<a class="mu-go" href="' + base + '?electricity' + sfx + '" onclick="muGoRead(\'er\',\'' + fnEsc(k) + '\')">⚡ Send electricity reading</a>';
+  if(e.need && typeof ptElecAllowed === 'function' && ptElecAllowed()) h += '<a class="mu-go" href="' + base + '?electricity' + sfx + '" onclick="muGoRead(\'er\',\'' + fnEsc(k) + '\')">⚡ Send electricity reading</a>';
   return h + '</div>';
 }
 function muGoRead(which, k){ try { localStorage.setItem(which === 'wr' ? 'pm_wr_unit' : 'pm_er_unit', k); } catch(e){} }      // the reading form opens on this unit
