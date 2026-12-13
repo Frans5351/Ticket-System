@@ -13661,33 +13661,50 @@ function ptLWaterHtml(d){
 // rolled-up list shows one. Rolled down, the list opens with the "What's happening" digest, and a story
 // that several outlets carried lists the other outlets under it.
 function ptLNewsHtml(k, news, few, title, ic, digest){
+  // one category inside the News section: a darker bar that rolls its stories down and up again
   if(!news.length) return '';
   news = news.filter(function(n){ return n.urgent; }).concat(news.filter(function(n){ return !n.urgent; }));
-  var C = PT_L.C, RED = '#c0392b', open = !!(PT.l.newsOpen && PT.l.newsOpen[k]), shown = open ? news : news.slice(0, few);
+  var C = PT_L.C, RED = '#c0392b', open = !!(PT.l.newsOpen && PT.l.newsOpen[k]), shown = open ? news : [];
   var urgent = news.filter(function(n){ return n.urgent; }).length;
-  return '<div class="pt-l-news-' + k + '" style="margin-top:12px;padding-top:4px;border-top:1px solid rgba(31,111,139,.22)">'
-    + '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="' + open + '" style="display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:transparent;cursor:pointer;text-align:left;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '">'
+  return '<div class="pt-l-news-' + k + '" style="margin-top:8px;border-radius:12px;background:' + (open ? 'var(--surface,#fff)' : 'transparent') + ';' + (open ? 'box-shadow:0 0 0 1px rgba(31,111,139,.25);' : '') + '">'
+    + '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="' + open + '" style="display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:' + (open ? '12px 12px 0 0' : '12px') + ';background:rgba(31,111,139,.17);cursor:pointer;text-align:left;font:700 13px var(--sans);color:#0f3f50">'
     + '<span style="flex:1"><span aria-hidden="true">' + ic + '</span>' + ptEsc(title)
     + (urgent ? ' <span style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:' + RED + ';color:#fff;font:700 10.5px/1.6 var(--sans);letter-spacing:.3px;vertical-align:1px">' + urgent + ' URGENT</span>' : '') + '</span>'
-    + '<span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)">' + (news.length > few ? (open ? 'Roll up' : 'All ' + news.length) : '1 story') + '</span>'
-    + '<span aria-hidden="true" style="display:inline-block;font-size:14px;transition:transform .2s;transform:rotate(' + (open ? '180' : '0') + 'deg)">▾</span></button>'
-    + (open && digest ? '<div class="pt-l-digest" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(31,111,139,.08);font:400 13px/1.5 var(--sans);color:var(--text2)"><span style="font-weight:700;color:var(--text)">What’s happening: </span>' + ptEsc(digest) + '</div>' : '')
-    + shown.map(function(n){
+    + '<span style="font:600 12px var(--sans);color:#2c5d6e">' + (open ? 'Roll up' : news.length + (news.length === 1 ? ' story' : ' stories')) + '</span>'
+    + '<span aria-hidden="true" style="display:inline-block;font-size:15px;transition:transform .2s;transform:rotate(' + (open ? '180' : '0') + 'deg)">▾</span></button>'
+    + (open ? '<div style="padding:4px 12px 8px">' : '')
+    + (open && digest ? '<div class="pt-l-digest" style="margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(31,111,139,.08);font:400 13px/1.5 var(--sans);color:var(--text2)"><span style="font-weight:700;color:var(--text)">What’s happening: </span>' + ptEsc(digest) + '</div>' : '')
+    + shown.map(function(n, i){
         var fresh = n.at && Date.now() - Date.parse(n.at) < 2 * 3600e3, also = Array.isArray(n.also) ? n.also : [];
         var pill = function(bg, t){ return '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:99px;background:' + bg + ';color:#fff;font:700 10.5px/1.6 var(--sans);vertical-align:1px">' + t + '</span>'; };
         var meta = [n.source, ptLAgo(n.at), also.length ? (also.length + 1) + ' sources' : ''].filter(Boolean).join(' · ');
-        return '<div class="pt-l-news' + (n.urgent ? ' pt-l-urgent' : '') + '" style="border-top:1px solid var(--border2)' + (n.urgent ? ';margin:0 -6px;padding:0 6px 0 9px;border-left:4px solid ' + RED + ';background:rgba(192,57,43,.07);border-radius:0 8px 8px 0' : '') + '">'
+        return '<div class="pt-l-news' + (n.urgent ? ' pt-l-urgent' : '') + '" style="' + (i ? 'border-top:1px solid var(--border2)' : '') + (n.urgent ? ';margin:0 -6px;padding:0 6px 0 9px;border-left:4px solid ' + RED + ';background:rgba(192,57,43,.07);border-radius:0 8px 8px 0' : '') + '">'
           + '<a href="' + ptEsc(n.link) + '" target="_blank" rel="noopener" style="display:block;padding:8px 0;min-height:44px;box-sizing:border-box;text-decoration:none;color:var(--text)">'
           + '<span style="display:block;font:600 14px/1.4 var(--sans);overflow-wrap:anywhere">' + (n.urgent ? pill(RED, 'URGENT') : fresh ? pill(C, 'NEW') : '') + ptEsc(n.title) + '</span>'
           + (n.sum ? '<span style="display:block;margin-top:2px;font:400 13px/1.45 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + ptEsc(n.sum) + '</span>' : '')
           + '<span style="display:block;margin-top:2px;font:400 12px var(--sans);color:' + (n.urgent ? RED : 'var(--muted)') + '">' + ptEsc(meta) + '</span></a>'
-          + (open && also.length ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:-6px 0 4px;font:400 12px var(--sans);color:var(--muted)"><span>Also on:</span>'
+          + (also.length ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:-6px 0 4px;font:400 12px var(--sans);color:var(--muted)"><span>Also on:</span>'
               + also.map(function(a){ return '<a href="' + ptEsc(a.link) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:36px;color:' + C + ';font-weight:600;text-decoration:none">' + ptEsc(a.source || 'another outlet') + '</a>'; }).join('') + '</div>' : '')
           + '</div>';
       }).join('')
-    + (open && news.length > few ? '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="true" style="width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">Roll up</button>' : '')
+    + (open && news.length > 3 ? '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="true" style="width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">Roll up ' + ptEsc(title) + '</button>' : '')
+    + (open ? '</div>' : '')
     + '</div>';
 }
+// the whole News section: one bar that opens to the categories
+function ptLNewsSection(parts, urgent, total){
+  var C = PT_L.C, open = !!PT.l.newsAll;
+  if(!parts.length) return '';
+  return '<div class="pt-l-newsall" style="margin-top:12px">'
+    + '<button type="button" onclick="ptLNewsAll()" aria-expanded="' + open + '" style="display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 14px;border:0;border-radius:12px;background:' + C + ';color:#fff;cursor:pointer;text-align:left;font:700 14px var(--sans)">'
+    + '<span style="flex:1"><span aria-hidden="true">📰 </span>News'
+    + (urgent ? ' <span style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:#c0392b;color:#fff;font:700 10.5px/1.6 var(--sans);letter-spacing:.3px;vertical-align:1px">' + urgent + ' URGENT</span>' : '') + '</span>'
+    + '<span style="font:600 12px var(--sans);opacity:.9">' + (open ? 'Roll up' : parts.length + ' categories · ' + total + ' stories') + '</span>'
+    + '<span aria-hidden="true" style="display:inline-block;font-size:15px;transition:transform .2s;transform:rotate(' + (open ? '180' : '0') + 'deg)">▾</span></button>'
+    + (open ? '<div style="padding:2px 0 0 10px;margin-left:6px;border-left:3px solid rgba(31,111,139,.25)">' + parts.join('') + '</div>' : '')
+    + '</div>';
+}
+function ptLNewsAll(){ PT.l.newsAll = !PT.l.newsAll; ptLRender(); }
 function ptLNewsMore(k){ PT.l.newsOpen = PT.l.newsOpen && typeof PT.l.newsOpen === 'object' ? PT.l.newsOpen : {}; PT.l.newsOpen[k] = !PT.l.newsOpen[k]; ptLRender(); }
 function ptLRender(){
   var host = document.getElementById('pt-live'); if(!host) return;
@@ -13734,10 +13751,10 @@ function ptLRender(){
   var dn = (Array.isArray(d.dunoonNews) ? d.dunoonNews : []).filter(unseen);
   dn.forEach(mark);
   var news = (d.news || []).filter(unseen);
-  h += ptLNewsHtml('loc', loc, 1, (d.area || 'Local') + ' news', '🏘️ ', dg.localNews);
-  h += ptLNewsHtml('dn', dn, 1, 'Dunoon news', '📍 ', dg.dunoonNews);
-  h += ptLNewsHtml('ct', news, 1, loc.length ? 'Cape Town news' : 'Local news', '📰 ', dg.news);
-  h += ptLNewsHtml('jhb', Array.isArray(d.joburgNews) ? d.joburgNews : [], 1, 'Johannesburg', '🏙️ ', dg.joburgNews);
+  var jhb = Array.isArray(d.joburgNews) ? d.joburgNews : [], cats = [[loc, 'loc', (d.area || 'Local') + ' news', '🏘️ ', dg.localNews], [dn, 'dn', 'Dunoon news', '📍 ', dg.dunoonNews], [news, 'ct', loc.length ? 'Cape Town news' : 'Local news', '🌊 ', dg.news], [jhb, 'jhb', 'Johannesburg', '🏙️ ', dg.joburgNews]];
+  var parts = [], nUrgent = 0, nAll = 0;
+  cats.forEach(function(c){ var x = ptLNewsHtml(c[1], c[0], 0, c[2], c[3], c[4]); if(x){ parts.push(x); nAll += c[0].length; nUrgent += c[0].filter(function(n){ return n.urgent; }).length; } });
+  h += ptLNewsSection(parts, nUrgent, nAll);
   var ai = Object.keys(dg).length || ['localNews','dunoonNews','news','joburgNews'].some(function(k){ return (d[k] || []).some(function(n){ return n.sum; }); });
   if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
   var src = [d.outages || d.water ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
