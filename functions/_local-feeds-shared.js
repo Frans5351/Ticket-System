@@ -23,6 +23,9 @@
 //            Dunoon in Scotland, which a plain search is full of) and a Bing News search for
 //            Dunoon Cape Town, plus any story in the feeds above whose headline names Dunoon.
 //            Scottish stories are dropped by word. Goes back 30 days, since there are few.
+//   joburgNews  Johannesburg politics and council news: Google News searches for the City of
+//            Johannesburg, its council and mayor, and the parties in it. Kept only when the headline
+//            names a council or politics word, so the City's own event notices drop out. Last 7 days.
 
 export const DEFAULTS = {
   on: true,
@@ -63,7 +66,12 @@ export const DEFAULTS = {
   dunoonWords: "Dunoon, Du Noon",
   // Stories naming one of these are about Dunoon in Scotland, not ours
   dunoonNot: "Argyll, Bute, Scotland, Scottish, Cowal, Oban, Holy Loch, Helensburgh, Clyde, Glasgow, Highland, Burgh Hall, Scottish News, Dunoon Observer",
-  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true },
+  joburgFeeds: [
+    "https://news.google.com/rss/search?q=(%22City%20of%20Johannesburg%22%20OR%20%22Joburg%20council%22%20OR%20%22Johannesburg%20council%22%20OR%20%22Joburg%20mayor%22%20OR%20%22Johannesburg%20mayor%22%20OR%20%22Joburg%20mayoral%22)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=(Joburg%20OR%20Johannesburg)%20(council%20OR%20councillor%20OR%20coalition%20OR%20MMC%20OR%20ActionSA%20OR%20ANC%20OR%20DA%20OR%20EFF%20OR%20%22by-election%22%20OR%20budget)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+  ],
+  joburgWords: "council, councillor, councillors, mayor, mayoral, MMC, coalition, speaker, caucus, by-election, ANC, DA, EFF, ActionSA, Patriotic Alliance, PA, IFP, MK, budget, tariff, tariffs, municipal, metro, City of Johannesburg, City of Joburg, Joburg Water, Johannesburg Water, City Power, Mashaba, Gauteng",
+  show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true },
 };
 
 export const SOURCES = {
@@ -73,6 +81,7 @@ export const SOURCES = {
   water: { ttl: 3 * 3600e3 },
   localNews: { ttl: 15 * 60e3 },
   dunoonNews: { ttl: 15 * 60e3 },
+  joburgNews: { ttl: 15 * 60e3 },
   news: { ttl: 15 * 60e3 },
 };
 
@@ -121,6 +130,8 @@ export function cleanSettings(v) {
     dunoonFeeds: "dunoonFeeds" in v ? list(v.dunoonFeeds, 4, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
     dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
     dunoonNot: DEFAULTS.dunoonNot,
+    joburgFeeds: "joburgFeeds" in v ? list(v.joburgFeeds, 4, httpUrl) : DEFAULTS.joburgFeeds.slice(),
+    joburgWords: str(v.joburgWords, 600) || DEFAULTS.joburgWords,
     show,
   };
 }
@@ -260,6 +271,12 @@ export function pickDunoon(ownLists, otherLists, words, notWords, now = Date.now
   const own = [].concat(...ownLists).filter((n) => recent(n) && ours(n) && (re.test(n.title + " " + n.text) || /news\.google\./i.test(n.link)));
   const other = [].concat(...otherLists).filter((n) => recent(n) && ours(n) && re.test(n.title + " " + n.text));
   return newestFirstUnique(own.concat(other), 10);
+}
+
+// Joburg: stories from the last 7 days whose headline names a council or politics word.
+export function pickJoburg(lists, words, now = Date.now()) {
+  const re = localWordsRe(words); if (!re) return [];
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 7 * 86400e3) && re.test(n.title)), 12);
 }
 
 // ── Water: dam levels and the restriction level, read off the City's own pages ───────
