@@ -31,6 +31,7 @@
 //
 // Direct sources (Dec 2026): besides the Google/Bing searches, the lists read NovaNews (where
 // TygerBurger and Table Talk now publish: its Table View and Dunoon tag feeds and its main feed),
+// Iliso Labantu News (a free Xhosa/English paper for Dunoon, Joe Slovo Park, Milnerton and Table View),
 // the City of Cape Town's own media releases and SAPS statements (both through a Google News
 // search on the City's / SAPS site, since neither publishes a feed of its own).
 // The same story from several outlets is shown once, with the other outlets listed under it (groupSame).
@@ -81,12 +82,18 @@ export const DEFAULTS = {
     "https://news.google.com/rss/search?q=site%3Asaps.gov.za%20(%22Table%20View%22%20OR%20Dunoon%20OR%20%22Du%20Noon%22%20OR%20Milnerton%20OR%20Blouberg%20OR%20Parklands%20OR%20Melkbosstrand)%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     // City of Cape Town media releases naming our area
     "https://news.google.com/rss/search?q=site%3Acapetown.gov.za%2Fmedia-and-news%20(%22Table%20View%22%20OR%20Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20Milnerton%20OR%20Dunoon%20OR%20Sunningdale%20OR%20Melkbosstrand)%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    // Iliso Labantu News, the free Xhosa/English community paper for Dunoon, Joe Slovo Park, Milnerton and Table View
+    "https://www.isolabantunews.co.za/feed/",
+    "https://news.google.com/rss/search?q=site%3Aisolabantunews.co.za%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Marine Drive, Otto du Plessis",
   dunoonFeeds: [
     "https://news.google.com/rss/search?q=(Dunoon%20OR%20%22Du%20Noon%22)%20(%22Cape%20Town%22%20OR%20%22Table%20View%22%20OR%20Milnerton%20OR%20MyCiTi%20OR%20%22Western%20Cape%22%20OR%20SAPS%20OR%20Blouberg)%20-Argyll%20-Scotland%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://www.bing.com/news/search?q=Dunoon+%22Cape+Town%22&format=rss",
     "https://novanews.co.za/tag/dunoon/feed/",
+    // Iliso Labantu News (community paper for Dunoon and around): its own feed, and Google's copy in case the site blocks us
+    "https://www.isolabantunews.co.za/feed/",
+    "https://news.google.com/rss/search?q=site%3Aisolabantunews.co.za%20(Dunoon%20OR%20%22Du%20Noon%22)%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   dunoonWords: "Dunoon, Du Noon",
   // Stories naming one of these are about Dunoon in Scotland, not ours
@@ -159,9 +166,9 @@ export function cleanSettings(v) {
     news,
     newsWords: str(v.newsWords, 200),
     waterRules: cleanWater(v.waterRules),
-    localFeeds: "localFeeds" in v && !sameList(list(v.localFeeds, 10, httpUrl), DEFAULTS.localFeeds.slice(0, 4)) ? list(v.localFeeds, 10, httpUrl) : DEFAULTS.localFeeds.slice(),
+    localFeeds: "localFeeds" in v && ![4, 8].some((n) => sameList(list(v.localFeeds, 10, httpUrl), DEFAULTS.localFeeds.slice(0, n))) ? list(v.localFeeds, 10, httpUrl) : DEFAULTS.localFeeds.slice(),
     localWords: str(v.localWords, 400) || DEFAULTS.localWords,
-    dunoonFeeds: "dunoonFeeds" in v && !sameList(list(v.dunoonFeeds, 6, httpUrl), DEFAULTS.dunoonFeeds.slice(0, 2)) ? list(v.dunoonFeeds, 6, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
+    dunoonFeeds: "dunoonFeeds" in v && ![2, 3].some((n) => sameList(list(v.dunoonFeeds, 6, httpUrl), DEFAULTS.dunoonFeeds.slice(0, n))) ? list(v.dunoonFeeds, 6, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
     dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
     dunoonNot: DEFAULTS.dunoonNot,
     joburgFeeds: "joburgFeeds" in v && !sameList(list(v.joburgFeeds, 6, httpUrl), DEFAULTS.joburgFeeds.slice(0, 2)) ? list(v.joburgFeeds, 6, httpUrl) : DEFAULTS.joburgFeeds.slice(),
@@ -206,7 +213,7 @@ function tag(xml, name) { const m = new RegExp("<(?:\\w+:)?" + name + "(?:\\s[^>
 function tags(xml, name) { const re = new RegExp("<(?:\\w+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?" + name + ">", "gi"), out = []; let m; while ((m = re.exec(xml))) out.push(m[1]); return out; }
 
 // Outlet names as people know them: "Dunoon Archives | NovaNews" → "NovaNews", "https://novanews.co.za/" → "NovaNews".
-const KNOWN = { "novanews.co.za": "NovaNews", "capetownetc.com": "Cape Town ETC", "capetown.gov.za": "City of Cape Town", "saps.gov.za": "SAPS", "South African Police Service": "SAPS" };
+const KNOWN = { "novanews.co.za": "NovaNews", "capetownetc.com": "Cape Town ETC", "capetown.gov.za": "City of Cape Town", "saps.gov.za": "SAPS", "isolabantunews.co.za": "Iliso Labantu", "Iliso Labantu News": "Iliso Labantu", "South African Police Service": "SAPS" };
 export function niceSource(s) {
   s = String(s || "").trim();
   if (/\|/.test(s)) s = s.split("|").pop().trim();
