@@ -379,7 +379,7 @@ export function pickLocal(lists, words, now = Date.now(), notWords = "") {
   const re = localWordsRe(words); if (!re) return [];
   const not = localWordsRe(notWords);
   return newestFirstUnique([].concat(...lists)
-    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text) && !(not && not.test(n.title + " " + n.text))), 15);
+    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text) && !(not && not.test(n.title + " " + n.text)) && !/\btable view (?:for|in|of|mode|option|layout)\b|etherscan|spreadsheet|database/i.test(n.title)), 15);
 }
 // Dunoon: everything its own searches find (they already ask for Dunoon with a Cape Town word), and from
 // the other feeds only stories that name Dunoon. Scottish Dunoon stories are dropped either way.
@@ -470,7 +470,10 @@ Object.assign(DEFAULTS, {
     GN('site:capetown.gov.za/media-and-news (refuse OR waste OR "drop-off" OR landfill OR "Christmas boxes") when:45d'),
     GN('"refuse collection" "Cape Town" when:21d'),
   ],
-  fuelFeeds: [GN('("petrol price" OR "diesel price" OR "fuel price" OR "fuel prices" OR "petrol prices" OR "diesel prices") when:10d')],
+  fuelFeeds: [
+    GN('(petrol OR diesel OR "fuel price" OR "fuel prices") ("South Africa" OR "South African" OR "South Africans" OR Wandayi OR "Central Energy Fund" OR "Automobile Association" OR motorists) when:10d'),
+    GN('("petrol price" OR "diesel price" OR "fuel price") (rand OR "cents a litre" OR "c/l" OR Gauteng OR inland OR coastal) when:10d'),
+  ],
 });
 Object.assign(DEFAULTS.show, { sea: true, beaches: true, traffic: true, myciti: true, refuse: true, fuel: true });
 Object.assign(SOURCES, { sea: { ttl: 30 * 60e3 }, beaches: { ttl: 60 * 60e3 }, traffic: { ttl: 5 * 60e3 }, myciti: { ttl: 10 * 60e3 }, refuse: { ttl: 60 * 60e3 }, fuel: { ttl: 60 * 60e3 } });
@@ -557,8 +560,9 @@ export function parseBeaches(list, alerts, codes, now = Date.now()) {
     })).slice(0, 6);
   return { beaches, alerts: al };
 }
+const SEA_RE = /sight|spotted|seen|beach|swimm|surf|bather|kayak|diver|ocean|sea\b|NSRI|bite|attack|great white|white shark|bronze whaler|sevengill|cow shark|warning|flag|whale/i;
 export function pickSharks(lists, now = Date.now()) {
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 14 * 86400e3) && /shark/i.test(n.title) && !/loan shark|card shark|sharks rugby|the sharks|sharks (?:beat|win|lose|thrash|edge|fall|claim|sign)|vs\.? sharks|sharks vs/i.test(n.title)), 5);
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 14 * 86400e3) && /shark/i.test(n.title) && SEA_RE.test(n.title + " " + n.text) && !/loan shark|card shark|shark tank|rugby|currie cup|urc\b|challenge cup|bulls|stormers|lions|sharks (?:beat|win|lose|thrash|edge|fall|claim|sign|coach|player|squad|match|clash|game)|vs\.? sharks|sharks vs|durban/i.test(n.title)), 5);
 }
 
 // ── Traffic: City road alerts around us and news of crashes and closures ──
@@ -607,21 +611,21 @@ export function parseMyCiti(html, now = Date.now()) {
     if (now - when > 30 * 86400e3) continue;
     rel.push({ title: str(L2.slice(0, di).join(" "), 200), link, at: new Date(when).toISOString(), source: "MyCiTi", text: str(L2.slice(di + 1).join(" "), 220) });
   }
-  return { alerts: alerts.slice(0, 6), releases: rel.slice(0, 8) };
+  return { alerts: alerts.slice(0, 6), releases: rel.slice(0, 8), diag: { bytes: html.length, alertPanel: at >= 0, links: (html.match(/media-releases\/[\w-]+/g) || []).length } };
 }
 export function pickMyCiti(site, lists, now = Date.now()) {
   const news = [].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 7 * 86400e3) && /myciti/i.test(n.title));
-  return { alerts: site.alerts || [], news: newestFirstUnique((site.releases || []).concat(news), 10) };
+  return { alerts: site.alerts || [], news: newestFirstUnique((site.releases || []).concat(news), 10), site: site.diag || null };
 }
 
 // ── Refuse collection notices ──
 export function pickRefuse(lists, now = Date.now()) {
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 45 * 86400e3) && /refuse|waste|\bbins?\b|collection|drop-?off|landfill|recycl|christmas box/i.test(n.title)), 6);
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 45 * 86400e3) && /refuse|waste|\bbins?\b|collection|drop-?off|landfill|recycl|christmas box/i.test(n.title) && !/waste\s?water|court|dispute|tender/i.test(n.title)), 6);
 }
 
 // ── Fuel price news ──
 export function pickFuel(lists, now = Date.now()) {
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 10 * 86400e3) && /petrol|diesel|fuel price|fuel prices|fuel levy|paraffin|pump price/i.test(n.title) && !/\b(Kenya|Nigeria|India|Pakistan|UK|Britain|Australia|Zimbabwe|Zambia|Namibia|Botswana|Malawi|Ghana)\b/i.test(n.title)), 8);
+  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 10 * 86400e3) && /petrol|diesel|fuel price|fuel prices|fuel levy|paraffin|pump price/i.test(n.title) && !/\b(Kenya|Nigeria|India|Pakistan|UK|Britain|British|Australia|Zimbabwe|Zambia|Namibia|Botswana|Malawi|Ghana|Cairo|Egypt|Barbados|Dutch|Netherlands|Taiwan|Taipei|Philippines|Malaysia|Ireland|Irish|US|America|Canada|Jamaica|Trinidad|New Zealand|NZ)\b/.test(n.title) && !/\b(odt\.co\.nz|Taipei|Greater Belize|Barbados|NL Times|Egyptian)\b/i.test(n.source || "")), 8);
 }
 // The new prices take effect on the first Wednesday of each month (announced a few days before).
 export function nextFuelChange(now = Date.now()) {
