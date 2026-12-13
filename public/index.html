@@ -13414,7 +13414,9 @@ async function ptDEdit(){
 // date); empty means it stays up. Until a list is saved, the standing meter-reading notice shows.
 // Once a list has been saved it is used as it is — an empty one means no notices.
 var PT_N = { key:'report_notices', max:10,
-  def:[ { title:'Meter readings: 15th to 18th of each month', text:'Please send your water and electricity meter readings between the 15th and the 18th of every month, using the two meter-reading buttons below.', until:'' } ] };
+  def:[ { title:'Meter readings: 15th to 18th of each month', text:'Please send your water and electricity meter readings between the 15th and the 18th of every month. Use the meter-reading link in this app, or email them to Ruaan Rossouw at Davies: ruaan@daviesgroup.co.za. Please put \u201cPark Manor\u201d and your unit number in the email subject.', until:'' } ],
+  // the standing notice's earlier wording pointed at "the two meter-reading buttons below", which a shared link doesn't have
+  oldText:'Please send your water and electricity meter readings between the 15th and the 18th of every month, using the two meter-reading buttons below.' };
 PT.n = { list:null, custom:false };
 function ptToday(){
   try { var s = new Date().toLocaleDateString('en-CA', { timeZone:'Africa/Johannesburg' }); if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; } catch(e){}
@@ -13431,6 +13433,7 @@ async function ptNLoad(){
   var v = null; try { v = await sbGetSetting(PT_N.key); if(typeof v === 'string') v = JSON.parse(v); } catch(e){ v = null; }
   var saved = !!v && typeof v === 'object' && Array.isArray(v.list);
   PT.n.custom = saved; PT.n.list = saved ? ptNClean(v.list) : ptNDefault();
+  PT.n.list.forEach(function(e){ if(e.text === PT_N.oldText) e.text = PT_N.def[0].text; });      // a saved copy of the old standing notice gets the new wording
   return PT.n.list;
 }
 function ptNLive(){ var t = ptToday(); return (PT.n.list || []).filter(function(e){ return !e.until || e.until >= t; }); }
@@ -13444,7 +13447,7 @@ function ptNRender(){
     + '<div style="font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + ';margin-bottom:2px"><span aria-hidden="true">📢 </span>Notice' + (live.length > 1 ? 's' : '') + '</div>'
     + live.map(function(e, i){
         return '<div class="pt-n-row' + (e.rem ? ' pt-n-rem' : '') + '" style="padding:8px 0 ' + (i === live.length - 1 ? '0' : '8px') + ';' + (i ? 'border-top:1px solid rgba(109,93,211,.22);' : '') + '"><div style="font:700 15px/1.35 var(--sans);overflow-wrap:anywhere">' + (e.rem ? '<span aria-hidden="true">' + ptEsc(e.icon || '🔔') + ' </span>' : '') + ptEsc(e.title) + '</div>'
-          + (e.text ? '<div style="font:400 13.5px/1.5 var(--sans);margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere">' + ptEsc(e.text) + '</div>' : '')
+          + (e.text ? '<div style="font:400 13.5px/1.5 var(--sans);margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere">' + ptEsc(e.text).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, function(m){ return '<a href="mailto:' + m + '" style="color:inherit;font-weight:600">' + m + '</a>'; }) + '</div>' : '')
           + (e.until ? '<div style="font:400 11.5px var(--sans);color:var(--muted);margin-top:3px">Until ' + ptEsc(ptNDay(e.until)) + '</div>' : '')
           + (e.rem ? '</div>' : '<div style="margin-top:2px">' + ptWaLink(ptWaNoticeText(e), 'Share on WhatsApp', true) + '</div></div>');
       }).join('') + '</div>';
