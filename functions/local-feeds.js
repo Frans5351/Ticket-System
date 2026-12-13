@@ -2,7 +2,7 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, afriforumNews, digests, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, tshwaneNews, gqeberhaNews, afriforumNews, digests, errors }
 //
 // News stories may carry also: [{source, link}] (the same story from other outlets), sum (a one-line
 // summary) and urgent: true (our own lists only); digests is { list: "What's happening" text }.
@@ -49,6 +49,13 @@ async function loadSettings(prefix) {
   } catch { return cleanSettings(null); }
 }
 
+// Another metro's list: its searches, kept when the headline names a council, politics or service word.
+async function cityNews(feeds, words) {
+  if (!feeds.length) return [];
+  const got = await Promise.allSettled(feeds.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
+  if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+  return pickJoburg(got.filter((x) => x.status === "fulfilled").map((x) => x.value), words);
+}
 const FETCHERS = {
   async outages(s) {
     const lists = await Promise.allSettled([get(URLS.outagesUnplanned), get(URLS.outagesPlanned)]);
@@ -91,6 +98,8 @@ const FETCHERS = {
     if (got.every((x) => x.status === "rejected")) throw got[0].reason;
     return pickAfriforum(got.filter((x) => x.status === "fulfilled").map((x) => x.value));
   },
+  async tshwaneNews(s) { return cityNews(s.tshwaneFeeds, s.joburgWords + ", " + s.cityExtraWords); },
+  async gqeberhaNews(s) { return cityNews(s.gqeberhaFeeds, s.joburgWords + ", " + s.cityExtraWords); },
   async joburgNews(s) {
     if (!s.joburgFeeds.length) return [];
     const got = await Promise.allSettled(s.joburgFeeds.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
