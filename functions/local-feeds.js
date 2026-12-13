@@ -2,7 +2,7 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, digests, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, afriforumNews, digests, errors }
 //
 // News stories may carry also: [{source, link}] (the same story from other outlets), sum (a one-line
 // summary) and urgent: true (our own lists only); digests is { list: "What's happening" text }.
@@ -19,7 +19,7 @@
 import { getStore } from "@netlify/blobs";
 import { getConfig } from "./_passkey-shared.js";
 import {
-  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, pickDunoon, pickJoburg, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
+  cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, pickDunoon, pickJoburg, pickAfriforum, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
   openMeteoUrl, parseWeather, isUrgent,
 } from "./_local-feeds-shared.js";
 import { MEMO_KEY, AI_LISTS, decorate, digests, aiStatus } from "./_news-ai.js";
@@ -84,6 +84,12 @@ const FETCHERS = {
     if (got.every((x) => x.status === "rejected")) throw got[0].reason;
     const ok = (x) => (x.status === "fulfilled" ? x.value : []);
     return pickDunoon(got.slice(0, own.length).map(ok), got.slice(own.length).map(ok), s.dunoonWords, s.dunoonNot);
+  },
+  async afriforumNews(s) {
+    if (!s.afriforumFeeds.length) return [];
+    const got = await Promise.allSettled(s.afriforumFeeds.map((u) => get(u, "text").then((x) => parseFeed(x, new URL(u).hostname))));
+    if (got.every((x) => x.status === "rejected")) throw got[0].reason;
+    return pickAfriforum(got.filter((x) => x.status === "fulfilled").map((x) => x.value));
   },
   async joburgNews(s) {
     if (!s.joburgFeeds.length) return [];
