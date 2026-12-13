@@ -21,8 +21,9 @@ export default async function handler() {
   const lists = {};
   for (const [k, v] of Object.entries(cache.src)) if (v && Array.isArray(v.data)) lists[k] = v.data;
   let did = {};
-  try { did = await step(lists, memo, { now, timeoutMs: 22000 }); memo.fail = 0; }
-  catch (e) { console.warn("local-news-ai", e && e.message); memo.fail = now; }
+  memo.ran = now;
+  try { did = await step(lists, memo, { now, timeoutMs: 22000 }); memo.fail = 0; memo.err = ""; }
+  catch (e) { console.warn("local-news-ai", e && e.message); memo.fail = now; memo.err = String((e && e.message) || e).slice(0, 200); }
   prune(memo, now);
   try { await store.setJSON(MEMO_KEY, memo); } catch (e) { console.warn("local-news-ai save", e && e.message); }
   return new Response(JSON.stringify(did));

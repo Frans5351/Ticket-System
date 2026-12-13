@@ -127,7 +127,9 @@ export function digestsDue(lists, memo, now) {
 // One step of work (a batch of summaries, or else the digests that are due). Returns what it did.
 export async function step(lists, memo, { now = Date.now(), timeoutMs = 22000 } = {}) {
   const todo = pendingStories(lists, memo).slice(0, BATCH);
-  if (todo.length) {
+  // A list with no digest at all gets one first, so the top line shows up without waiting for every summary.
+  const firstDigest = Object.keys(AI_LISTS).some((k) => (lists[k] || []).length && !memo.d[k]);
+  if (todo.length && !firstDigest) {
     const input = todo.map((t, i) => ({ id: i, list: AI_LISTS[t.k], headline: t.n.title, outlet: t.n.source || "", snippet: t.n.text || "" }));
     const got = await ask(SUMMARY_SYSTEM, JSON.stringify(input), SUMMARY_SCHEMA, timeoutMs);
     const byId = new Map((got.items || []).map((x) => [x.id, x]));
@@ -174,6 +176,11 @@ export function decorate(k, items, memo, isUrgentByWord, now = Date.now()) {
     if (urgent) out.urgent = true;
     return out;
   });
+}
+// For /api/local-feeds: when the AI last ran and its last error, so a trustee can see why nothing shows.
+export function aiStatus(memo) {
+  if (!aiConfigured()) return { on: false };
+  return { on: true, ran: memo && memo.ran ? new Date(memo.ran).toISOString() : "", err: (memo && memo.err) || "", summaries: memo && memo.s ? Object.keys(memo.s).length : 0 };
 }
 export function digests(memo, now = Date.now()) {
   const out = {};
