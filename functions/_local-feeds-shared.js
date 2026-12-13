@@ -393,12 +393,12 @@ export function pickDunoon(ownLists, otherLists, words, notWords, now = Date.now
 // with a word tying it to the movement or to South Africa.
 const AF_RE = /afri\s?forum|solidariteit|kallie kriel|dirk hermann|flip buys/i;
 const SOL_RE = /\bSolidarity\b/;
-const SOL_CTX = /union|movement|members|workers|Hermann|Buys|AfriForum|Afrikaans|Afrikaner|South Africa|SA\b|Eskom|Transnet|Sasol|mine|court|BEE|employment equity|Orania|government/i;
+const SOL_CTX = /trade union|Hermann|Buys|AfriForum|Afrikaans|Afrikaner|South Africa|Eskom|Transnet|Sasol|Orania|employment equity|\bBEE\b|Solidarity union/i;
 export function pickAfriforum(lists, now = Date.now()) {
   return newestFirstUnique([].concat(...lists).filter((n) => {
     if (n.at && now - Date.parse(n.at) > 14 * 86400e3) return false;
     const t = n.title + " " + n.text;
-    return AF_RE.test(t) || (SOL_RE.test(t) && !/in solidarity|solidarity with/i.test(n.title) && !/Poland|Polish|Wa[lł][eę]sa|Gda[nń]sk/i.test(t) && SOL_CTX.test(t));
+    return AF_RE.test(t) || (SOL_RE.test(t) && !/in solidarity|solidarity with/i.test(n.title) && !/Poland|Polish|Wa[lł][eę]sa|Gda[nń]sk|Nigeria|Cuba|Palestin|Gaza|Venezuela/i.test(t) && SOL_CTX.test(t));
   }), 15);
 }
 
