@@ -2,10 +2,14 @@
 // Live local updates under the notices on the report page — City outages near the
 // complex, SA Weather Service warnings, the weather and local news.
 //
-//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, errors }
+//   GET /api/local-feeds?prefix=   → { at, area, outages, warnings, weather, water, localNews, dunoonNews, news, joburgNews, digests, errors }
+//
+// News stories may carry also: [{source, link}] (the same story from other outlets), sum (a one-line
+// summary) and urgent: true (our own lists only); digests is { list: "What's happening" text }.
+// Summaries, digests and Claude's urgent verdicts come from the scheduled local-news-ai.js.
 //
 // Each source is fetched here (never by the page) and kept in Netlify Blobs with its
-// own freshness: outages 10 min, warnings and news 15 min, weather 30 min.
+// own freshness: outages and news 5 min, warnings 15 min, weather 30 min.
 // The first visitor after that refreshes it; everyone else gets the saved copy, so the
 // outside services are asked at most a few times an hour whatever the traffic. A source
 // that fails keeps showing its last good copy. What is fetched, and for where, is the
@@ -16,8 +20,9 @@ import { getStore } from "@netlify/blobs";
 import { getConfig } from "./_passkey-shared.js";
 import {
   cleanSettings, SOURCES, URLS, parseOutages, parseFeed, pickNews, pickLocal, pickDunoon, pickJoburg, parseDams, parseRestrictionLevel, sawsCandidates, parseCap,
-  openMeteoUrl, parseWeather,
+  openMeteoUrl, parseWeather, isUrgent,
 } from "./_local-feeds-shared.js";
+import { MEMO_KEY, AI_LISTS, decorate, digests } from "./_news-ai.js";
 
 export const config = { path: "/api/local-feeds" };
 
@@ -130,9 +135,14 @@ export default async function handler(req) {
   const { s, cache } = await refresh(prefix);
   if (!cache) return json({ on: false, area: s.area });
   const out = { on: true, at: new Date().toISOString(), area: s.area, lat: s.lat, lon: s.lon, waterRules: s.show.water ? s.waterRules : null, errors: [] };
+  let memo = null;
+  try { memo = await getStore("local-feeds").get(MEMO_KEY, { type: "json" }); } catch { memo = null; }
+  const now = Date.now();
+  out.digests = digests(memo, now);
   for (const k of Object.keys(FETCHERS)) {
     const c = s.show[k] ? cache.src[k] : null;
-    out[k] = c ? c.data : null;
+    out[k] = c ? (k in AI_LISTS ? decorate(k, c.data, memo, isUrgent, now) : c.data) : null;
+    if (!out[k] || !out[k].length) delete out.digests[k];
     if (c) out[k + "At"] = c.ok ? new Date(c.ok).toISOString() : "";
     if (c && c.err) out.errors.push(k + ": " + c.err);
   }

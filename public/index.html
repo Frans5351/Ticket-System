@@ -13657,19 +13657,33 @@ function ptLWaterHtml(d){
     + '</div>';
 }
 // Each news list is rolled up: its heading (tap to roll down) and only its newest story; rolled down, all of them.
-function ptLNewsHtml(k, news, few, title, ic){
+// Urgent stories (fire, shooting, protest… in our own area) come first and are shown in red, so even a
+// rolled-up list shows one. Rolled down, the list opens with the "What's happening" digest, and a story
+// that several outlets carried lists the other outlets under it.
+function ptLNewsHtml(k, news, few, title, ic, digest){
   if(!news.length) return '';
-  var C = PT_L.C, open = !!(PT.l.newsOpen && PT.l.newsOpen[k]), shown = open ? news : news.slice(0, few);
+  news = news.filter(function(n){ return n.urgent; }).concat(news.filter(function(n){ return !n.urgent; }));
+  var C = PT_L.C, RED = '#c0392b', open = !!(PT.l.newsOpen && PT.l.newsOpen[k]), shown = open ? news : news.slice(0, few);
+  var urgent = news.filter(function(n){ return n.urgent; }).length;
   return '<div class="pt-l-news-' + k + '" style="margin-top:12px;padding-top:4px;border-top:1px solid rgba(31,111,139,.22)">'
     + '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="' + open + '" style="display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:transparent;cursor:pointer;text-align:left;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '">'
-    + '<span style="flex:1"><span aria-hidden="true">' + ic + '</span>' + ptEsc(title) + '</span>'
+    + '<span style="flex:1"><span aria-hidden="true">' + ic + '</span>' + ptEsc(title)
+    + (urgent ? ' <span style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:' + RED + ';color:#fff;font:700 10.5px/1.6 var(--sans);letter-spacing:.3px;vertical-align:1px">' + urgent + ' URGENT</span>' : '') + '</span>'
     + '<span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)">' + (news.length > few ? (open ? 'Roll up' : 'All ' + news.length) : '1 story') + '</span>'
     + '<span aria-hidden="true" style="display:inline-block;font-size:14px;transition:transform .2s;transform:rotate(' + (open ? '180' : '0') + 'deg)">▾</span></button>'
+    + (open && digest ? '<div class="pt-l-digest" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(31,111,139,.08);font:400 13px/1.5 var(--sans);color:var(--text2)"><span style="font-weight:700;color:var(--text)">What’s happening: </span>' + ptEsc(digest) + '</div>' : '')
     + shown.map(function(n){
-        var fresh = n.at && Date.now() - Date.parse(n.at) < 2 * 3600e3;
-        return '<a href="' + ptEsc(n.link) + '" target="_blank" rel="noopener" class="pt-l-news" style="display:block;padding:8px 0;min-height:44px;box-sizing:border-box;text-decoration:none;color:var(--text);border-top:1px solid var(--border2)">'
-          + '<span style="display:block;font:600 14px/1.4 var(--sans);overflow-wrap:anywhere">' + (fresh ? '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:99px;background:' + C + ';color:#fff;font:700 10.5px/1.6 var(--sans);vertical-align:1px">NEW</span>' : '') + ptEsc(n.title) + '</span>'
-          + '<span style="display:block;font:400 12px var(--sans);color:var(--muted)">' + ptEsc([n.source, ptLAgo(n.at)].filter(Boolean).join(' · ')) + '</span></a>';
+        var fresh = n.at && Date.now() - Date.parse(n.at) < 2 * 3600e3, also = Array.isArray(n.also) ? n.also : [];
+        var pill = function(bg, t){ return '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:99px;background:' + bg + ';color:#fff;font:700 10.5px/1.6 var(--sans);vertical-align:1px">' + t + '</span>'; };
+        var meta = [n.source, ptLAgo(n.at), also.length ? (also.length + 1) + ' sources' : ''].filter(Boolean).join(' · ');
+        return '<div class="pt-l-news' + (n.urgent ? ' pt-l-urgent' : '') + '" style="border-top:1px solid var(--border2)' + (n.urgent ? ';margin:0 -6px;padding:0 6px 0 9px;border-left:4px solid ' + RED + ';background:rgba(192,57,43,.07);border-radius:0 8px 8px 0' : '') + '">'
+          + '<a href="' + ptEsc(n.link) + '" target="_blank" rel="noopener" style="display:block;padding:8px 0;min-height:44px;box-sizing:border-box;text-decoration:none;color:var(--text)">'
+          + '<span style="display:block;font:600 14px/1.4 var(--sans);overflow-wrap:anywhere">' + (n.urgent ? pill(RED, 'URGENT') : fresh ? pill(C, 'NEW') : '') + ptEsc(n.title) + '</span>'
+          + (n.sum ? '<span style="display:block;margin-top:2px;font:400 13px/1.45 var(--sans);color:var(--text2);overflow-wrap:anywhere">' + ptEsc(n.sum) + '</span>' : '')
+          + '<span style="display:block;margin-top:2px;font:400 12px var(--sans);color:' + (n.urgent ? RED : 'var(--muted)') + '">' + ptEsc(meta) + '</span></a>'
+          + (open && also.length ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:-6px 0 4px;font:400 12px var(--sans);color:var(--muted)"><span>Also on:</span>'
+              + also.map(function(a){ return '<a href="' + ptEsc(a.link) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:36px;color:' + C + ';font-weight:600;text-decoration:none">' + ptEsc(a.source || 'another outlet') + '</a>'; }).join('') + '</div>' : '')
+          + '</div>';
       }).join('')
     + (open && news.length > few ? '<button type="button" onclick="ptLNewsMore(\'' + k + '\')" aria-expanded="true" style="width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(31,111,139,.35);border-radius:10px;background:transparent;color:' + C + ';font:600 13.5px var(--sans);cursor:pointer">Roll up</button>' : '')
     + '</div>';
@@ -13712,22 +13726,26 @@ function ptLRender(){
   }
   h += ptLWaterHtml(d);
   // news, each list rolled up to its newest story: our own area, then Dunoon, then Cape Town, then Joburg politics
-  var loc = Array.isArray(d.localNews) ? d.localNews : [], seen = {};
-  loc.forEach(function(n){ seen[n.link] = 1; });
-  var dn = (Array.isArray(d.dunoonNews) ? d.dunoonNews : []).filter(function(n){ return !seen[n.link]; });
-  dn.forEach(function(n){ seen[n.link] = 1; });
-  var news = (d.news || []).filter(function(n){ return !seen[n.link]; });
-  h += ptLNewsHtml('loc', loc, 1, (d.area || 'Local') + ' news', '🏘️ ');
-  h += ptLNewsHtml('dn', dn, 1, 'Dunoon news', '📍 ');
-  h += ptLNewsHtml('ct', news, 1, loc.length ? 'Cape Town news' : 'Local news', '📰 ');
-  h += ptLNewsHtml('jhb', Array.isArray(d.joburgNews) ? d.joburgNews : [], 1, 'Joburg politics & council', '🏛️ ');
+  // (a story already shown in an earlier list, under any of its outlets, is left out of the later ones)
+  var loc = Array.isArray(d.localNews) ? d.localNews : [], seen = {}, dg = d.digests || {};
+  var mark = function(n){ seen[n.link] = 1; (n.also || []).forEach(function(a){ seen[a.link] = 1; }); };
+  var unseen = function(n){ return !seen[n.link] && !(n.also || []).some(function(a){ return seen[a.link]; }); };
+  loc.forEach(mark);
+  var dn = (Array.isArray(d.dunoonNews) ? d.dunoonNews : []).filter(unseen);
+  dn.forEach(mark);
+  var news = (d.news || []).filter(unseen);
+  h += ptLNewsHtml('loc', loc, 1, (d.area || 'Local') + ' news', '🏘️ ', dg.localNews);
+  h += ptLNewsHtml('dn', dn, 1, 'Dunoon news', '📍 ', dg.dunoonNews);
+  h += ptLNewsHtml('ct', news, 1, loc.length ? 'Cape Town news' : 'Local news', '📰 ', dg.news);
+  h += ptLNewsHtml('jhb', Array.isArray(d.joburgNews) ? d.joburgNews : [], 1, 'Joburg politics & council', '🏛️ ', dg.joburgNews);
+  var ai = Object.keys(dg).length || ['localNews','dunoonNews','news','joburgNews'].some(function(k){ return (d[k] || []).some(function(n){ return n.sum; }); });
   if(!h){ host.innerHTML = ''; host.style.display = 'none'; return; }
   var src = [d.outages || d.water ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather ? 'Open-Meteo' : ''].filter(Boolean);
   host.style.display = '';
   host.innerHTML = '<div role="region" aria-label="Around ' + ptEsc(d.area || 'us') + '" style="padding:12px 14px 12px 16px;border-radius:14px;border:1.5px solid rgba(31,111,139,.35);border-left:5px solid ' + C + ';background:rgba(31,111,139,.05);font-family:var(--sans);color:var(--text2)">'
     + '<div style="display:flex;align-items:baseline;gap:8px;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '"><span style="flex:1"><span aria-hidden="true">📡 </span>Around ' + ptEsc(d.area || 'us') + '</span><span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">Live · ' + ptEsc(ptLWhen(d.at)) + '</span></div>'
     + h
-    + (src.length ? '<div style="margin-top:8px;font:400 11px/1.4 var(--sans);color:var(--muted)">From ' + ptEsc(src.join(', ')) + '. Updated every 10–15 minutes.' + ((d.errors || []).length ? ' Some updates could not be reached just now and show the last copy.' : '') + '</div>' : '')
+    + (src.length ? '<div style="margin-top:8px;font:400 11px/1.4 var(--sans);color:var(--muted)">From ' + ptEsc(src.join(', ')) + '. Updated every 5 minutes.' + (ai ? ' News summaries are written by AI from the headlines and may leave out detail.' : '') + ((d.errors || []).length ? ' Some updates could not be reached just now and show the last copy.' : '') + '</div>' : '')
     + '</div>';
 }
 // ── Settings (admin or trustee): where, and what to show ──
@@ -13753,7 +13771,7 @@ async function ptLEdit(){
     + lab('pt-l-wc', 'What you can do', '<textarea id="pt-l-wc" rows="4" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((wr.can || []).join('\n')) + '</textarea>', 'One per line.')
     + lab('pt-l-wx', 'What you can’t do', '<textarea id="pt-l-wx" rows="4" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((wr.cant || []).join('\n')) + '</textarea>', 'One per line.')
     + lab('pt-l-lw', 'Words that make a story ours', '<textarea id="pt-l-lw" rows="2" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc(v.localWords || '') + '</textarea>', 'A story counts as news about our area when its headline or summary names one of these. Separate with commas. Leave empty for the usual Table View list.')
-    + lab('pt-l-lf', 'Searches for our area’s news', '<textarea id="pt-l-lf" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.localFeeds || []).join('\n')) + '</textarea>', 'One RSS address per line (up to 6) — Google News and Bing News searches for Table View and Blouberg to start with. Leave empty for those.')
+    + lab('pt-l-lf', 'Searches for our area’s news', '<textarea id="pt-l-lf" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.localFeeds || []).join('\n')) + '</textarea>', 'One RSS address per line (up to 10) — Google News and Bing News searches for Table View and Blouberg to start with. Leave empty for those.')
     + lab('pt-l-news', 'Cape Town news feeds', '<textarea id="pt-l-news" rows="3" style="' + inCss + ';margin-top:4px;resize:vertical">' + ptEsc((v.news || []).join('\n')) + '</textarea>', 'One RSS feed address per line (up to 5).')
     + lab('pt-l-words', 'Cape Town news: only stories mentioning (optional)', '<input id="pt-l-words" maxlength="200" placeholder="e.g. Table View, Blouberg, Milnerton" value="' + ptEsc(v.newsWords || '') + '" style="' + inCss + ';margin-top:4px">', 'Leave empty for all Cape Town headlines.');
   var got = null;
@@ -13765,7 +13783,7 @@ async function ptLEdit(){
       show:{ outages:c('pt-l-s-outages'), warnings:c('pt-l-s-warnings'), weather:c('pt-l-s-weather'), water:c('pt-l-s-water'), localNews:c('pt-l-s-localNews'), dunoonNews:c('pt-l-s-dunoonNews'), news:c('pt-l-s-news'), joburgNews:c('pt-l-s-joburgNews') } };
     var ln = function(id){ return g(id).split(/\n/).map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 10); };
     got.waterRules = { level:g('pt-l-wl').trim(), days:[0,1,2,3,4,5,6].filter(function(k){ return c('pt-l-wd-' + k); }), can:ln('pt-l-wc'), cant:ln('pt-l-wx') };
-    var lf = g('pt-l-lf').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 6); if(lf.length) got.localFeeds = lf;      // empty: the server's own searches
+    var lf = g('pt-l-lf').split(/\n/).map(function(s){ return s.trim(); }).filter(function(s){ return /^https?:\/\/\S+$/i.test(s); }).slice(0, 10); if(lf.length) got.localFeeds = lf;      // empty: the server's own searches
     if(isNaN(got.lat) || isNaN(got.lon)){ got.lat = D.lat; got.lon = D.lon; }
   };
   var res = await blDialog({ title:'Around us', body:body, cancel:false, buttons:[{ label:'Save', kind:'pri', value:'save', onClick:collect }, { label:'Cancel', value:false }] });

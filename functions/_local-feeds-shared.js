@@ -26,6 +26,15 @@
 //   joburgNews  Johannesburg politics and council news: Google News searches for the City of
 //            Johannesburg, its council and mayor, and the parties in it. Kept only when the headline
 //            names a council or politics word, so the City's own event notices drop out. Last 7 days.
+//
+// Direct sources (Dec 2026): besides the Google/Bing searches, the lists read NovaNews (where
+// TygerBurger and Table Talk now publish: its Table View and Dunoon tag feeds and its main feed),
+// the City of Cape Town's own media releases and SAPS statements (both through a Google News
+// search on the City's / SAPS site, since neither publishes a feed of its own).
+// The same story from several outlets is shown once, with the other outlets listed under it (groupSame).
+// Stories in our own lists about a fire, shooting, protest and the like are flagged urgent (urgentWords),
+// and functions/_news-ai.js adds a one-line summary per story and a short digest per list when an
+// Anthropic API key is set.
 
 export const DEFAULTS = {
   on: true,
@@ -35,7 +44,11 @@ export const DEFAULTS = {
   lat: -33.824,
   lon: 18.494,
   warnArea: "Cape Town",  // SAWS warning areas must mention this
-  news: ["https://www.capetownetc.com/feed/"],
+  news: [
+    "https://www.capetownetc.com/feed/",
+    // City of Cape Town media releases (the City has no feed of its own)
+    "https://news.google.com/rss/search?q=site%3Acapetown.gov.za%2Fmedia-and-news%20when%3A3d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+  ],
   newsWords: "",          // optional: only headlines containing one of these words (comma-separated)
   // The do's and don'ts the trustees keep up to date (City of Cape Town Level 1, from 1 Dec 2026)
   waterRules: {
@@ -57,11 +70,19 @@ export const DEFAULTS = {
     "https://news.google.com/rss/search?q=Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20%22Big%20Bay%22%20OR%20Melkbosstrand%20OR%20Milnerton%20%22Cape%20Town%22%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://www.bing.com/news/search?q=%22Table+View%22+Cape+Town&format=rss",
     "https://www.bing.com/news/search?q=Blouberg+Cape+Town&format=rss",
+    // NovaNews: TygerBurger and Table Talk stories (its Table View tag, and everything else filtered by our words)
+    "https://novanews.co.za/tag/table-view/feed/",
+    "https://novanews.co.za/feed/",
+    // SAPS statements about our area
+    "https://news.google.com/rss/search?q=site%3Asaps.gov.za%20(%22Table%20View%22%20OR%20Dunoon%20OR%20%22Du%20Noon%22%20OR%20Milnerton%20OR%20Blouberg%20OR%20Parklands%20OR%20Melkbosstrand)%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    // City of Cape Town media releases naming our area
+    "https://news.google.com/rss/search?q=site%3Acapetown.gov.za%2Fmedia-and-news%20(%22Table%20View%22%20OR%20Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20Milnerton%20OR%20Dunoon%20OR%20Sunningdale%20OR%20Melkbosstrand)%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Marine Drive, Otto du Plessis",
   dunoonFeeds: [
     "https://news.google.com/rss/search?q=(Dunoon%20OR%20%22Du%20Noon%22)%20(%22Cape%20Town%22%20OR%20%22Table%20View%22%20OR%20Milnerton%20OR%20MyCiTi%20OR%20%22Western%20Cape%22%20OR%20SAPS%20OR%20Blouberg)%20-Argyll%20-Scotland%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://www.bing.com/news/search?q=Dunoon+%22Cape+Town%22&format=rss",
+    "https://novanews.co.za/tag/dunoon/feed/",
   ],
   dunoonWords: "Dunoon, Du Noon",
   // Stories naming one of these are about Dunoon in Scotland, not ours
@@ -74,15 +95,17 @@ export const DEFAULTS = {
   show: { outages: true, warnings: true, weather: true, water: true, localNews: true, dunoonNews: true, news: true, joburgNews: true },
 };
 
+// How long each copy is kept before it is fetched again. The scheduled refresh runs every 5 minutes
+// and fetches a little early, so news and outages are never more than about 5 minutes old.
 export const SOURCES = {
-  outages: { ttl: 10 * 60e3 },
+  outages: { ttl: 5 * 60e3 },
   warnings: { ttl: 15 * 60e3 },
   weather: { ttl: 30 * 60e3 },
   water: { ttl: 3 * 3600e3 },
-  localNews: { ttl: 15 * 60e3 },
-  dunoonNews: { ttl: 15 * 60e3 },
-  joburgNews: { ttl: 15 * 60e3 },
-  news: { ttl: 15 * 60e3 },
+  localNews: { ttl: 5 * 60e3 },
+  dunoonNews: { ttl: 5 * 60e3 },
+  joburgNews: { ttl: 5 * 60e3 },
+  news: { ttl: 5 * 60e3 },
 };
 
 export const URLS = {
@@ -107,6 +130,8 @@ function cleanWater(w) {
   return { level: str(w.level, 30), days: [...new Set(days)].sort(), can: lines(w.can), cant: lines(w.cant) };
 }
 
+// A saved list that is just the earlier default gets the current default (which adds the direct sources).
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === httpUrl(b[i]));
 // The trustees' saved settings ("local_feeds"), made safe and filled in with defaults.
 export function cleanSettings(v) {
   v = v && typeof v === "object" ? v : {};
@@ -114,7 +139,9 @@ export function cleanSettings(v) {
   const show = Object.assign({}, DEFAULTS.show);
   if (v.show && typeof v.show === "object") for (const k of Object.keys(show)) if (k in v.show) show[k] = v.show[k] !== false;
   const suburbs = list(v.suburbs, 20, (s) => normName(s).slice(0, 40));
-  const news = "news" in v ? list(v.news, 5, httpUrl) : DEFAULTS.news.slice();
+  // A saved list that is exactly the old default (Cape Town ETC only) gets the City media releases added too.
+  let news = "news" in v ? list(v.news, 5, httpUrl) : DEFAULTS.news.slice();
+  if (news.length === 1 && news[0] === DEFAULTS.news[0]) news = DEFAULTS.news.slice();
   return {
     on: v.on !== false,
     area: str(v.area, 40) || DEFAULTS.area,
@@ -125,9 +152,9 @@ export function cleanSettings(v) {
     news,
     newsWords: str(v.newsWords, 200),
     waterRules: cleanWater(v.waterRules),
-    localFeeds: "localFeeds" in v ? list(v.localFeeds, 6, httpUrl) : DEFAULTS.localFeeds.slice(),
+    localFeeds: "localFeeds" in v && !sameList(list(v.localFeeds, 10, httpUrl), DEFAULTS.localFeeds.slice(0, 4)) ? list(v.localFeeds, 10, httpUrl) : DEFAULTS.localFeeds.slice(),
     localWords: str(v.localWords, 400) || DEFAULTS.localWords,
-    dunoonFeeds: "dunoonFeeds" in v ? list(v.dunoonFeeds, 4, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
+    dunoonFeeds: "dunoonFeeds" in v && !sameList(list(v.dunoonFeeds, 6, httpUrl), DEFAULTS.dunoonFeeds.slice(0, 2)) ? list(v.dunoonFeeds, 6, httpUrl) : DEFAULTS.dunoonFeeds.slice(),
     dunoonWords: str(v.dunoonWords, 200) || DEFAULTS.dunoonWords,
     dunoonNot: DEFAULTS.dunoonNot,
     joburgFeeds: "joburgFeeds" in v ? list(v.joburgFeeds, 4, httpUrl) : DEFAULTS.joburgFeeds.slice(),
@@ -183,8 +210,10 @@ export function parseFeed(xml, source = "") {
     let title = str(decode(tag(raw, "title")), 200);
     const src = str(decode(tag(raw, "source")), 60);                                      // Google News <source>, Bing <News:Source>
     if (src && title.endsWith(" - " + src)) title = title.slice(0, -(src.length + 3)).trim();
+    title = title.replace(/\s+Date Published\s+\d{4}\/\d{2}\/\d{2}\s+Details$/i, "").replace(/\s+-\s+SAPS$/, "").trim();   // SAPS page titles
     if (!title || !httpUrl(link)) continue;
-    const text = /news\.google\./i.test(link) ? "" : str(decode(tag(raw, "description") || tag(raw, "summary")), 220);   // Google's description is only the headline again
+    const desc = decode(tag(raw, "description") || tag(raw, "summary")).replace(/\s*The post .{0,300}? appeared first on .{0,80}?\.?\s*$/i, "");   // WordPress footer
+    const text = /news\.google\./i.test(link) ? "" : str(desc, 220);   // Google's description is only the headline again
     items.push({ title, link: httpUrl(link), at: when ? new Date(when).toISOString() : "", source: src || channelTitle, text });
   }
   return items;
@@ -193,9 +222,7 @@ export function pickNews(lists, words, now = Date.now()) {
   const ws = String(words || "").split(",").map((w) => w.trim().toLowerCase()).filter(Boolean);
   const all = [].concat(...lists).filter((n) => !n.at || now - Date.parse(n.at) < 3 * 86400e3)
     .filter((n) => !ws.length || ws.some((w) => (n.title + " " + n.text).toLowerCase().includes(w)));
-  const seen = new Set();
-  return all.filter((n) => !seen.has(n.link) && seen.add(n.link))
-    .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
+  return newestFirstUnique(all, 12);
 }
 
 // ── SA Weather Service CAP warnings ─────────────────────────────────────────
@@ -248,12 +275,46 @@ export function localWordsRe(words) {
     .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]*"));
   return ws.length ? new RegExp("(^|[^a-z])(" + ws.join("|") + ")($|[^a-z])", "i") : null;
 }
-const newestFirstUnique = (items, n) => {
-  const seenL = new Set(), seenT = new Set();
-  return items.sort((a, b) => String(b.at).localeCompare(String(a.at)))
-    .filter((x) => { const t = normName(x.title).slice(0, 60); if (seenL.has(x.link) || seenT.has(t)) return false; seenL.add(x.link); seenT.add(t); return true; })
-    .slice(0, n);
-};
+// ── The same story from several outlets, shown once ─────────────────────────
+// Headlines are compared by their meaningful words: two stories are the same when most of the
+// words of the shorter headline are in the other one too. The newest copy is kept and the others
+// are listed under it as also: [{ source, link }].
+const STOP = new Set(("A AN THE AND OR OF IN ON AT TO FOR FROM WITH BY AS IS ARE WAS WERE BE BEEN AFTER OVER INTO ITS IT THIS THAT NEW NEWS SAYS SAID HAS HAVE HAD WILL CAN NOT NO BUT ABOUT UP OUT " +
+  "CAPE TOWN CITY TABLE VIEW DUNOON NOON JOBURG JOHANNESBURG WESTERN SOUTH AFRICA AFRICAN COUNCIL POLICE SAPS").split(" "));   // words every story in a list shares
+const STEM = (w) => w.replace(/(ING|ED|ES|S)$/, "");
+export function titleWords(title) {
+  return new Set(normName(title).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(STEM));
+}
+export function sameStory(a, b) {
+  const A = a instanceof Set ? a : titleWords(a), B = b instanceof Set ? b : titleWords(b);
+  if (!A.size || !B.size) return false;
+  let both = 0; for (const w of A) if (B.has(w)) both++;
+  const small = Math.min(A.size, B.size);
+  return (both >= 3 && both / small >= 0.6) || (small <= 3 && both === small && small >= 2);
+}
+export function groupSame(items) {
+  const out = [];
+  for (const x of items) {
+    const w = titleWords(x.title);
+    const g = out.find((o) => o.link === x.link || ((!o.at || !x.at || Math.abs(Date.parse(o.at) - Date.parse(x.at)) < 3 * 86400e3) && sameStory(o._w, w)));
+    if (!g) { out.push(Object.assign({}, x, { _w: w })); continue; }
+    if (g.link === x.link || (g.also || []).some((y) => y.link === x.link)) continue;
+    if (!g.text && x.text) g.text = x.text;                               // keep a snippet if any copy has one
+    if (normName(x.source) === normName(g.source) || (g.also || []).some((y) => normName(y.source) === normName(x.source))) continue;
+    (g.also = g.also || []).push({ source: x.source, link: x.link });
+  }
+  return out.map((o) => { delete o._w; if (o.also) o.also = o.also.slice(0, 5); return o; });
+}
+const newestFirstUnique = (items, n) =>
+  groupSame(items.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)))).slice(0, n);
+
+// ── Urgent local stories (shown in red at the top of their list) ────────────
+export const URGENT_WORDS = "fire, fires, blaze, shack fire, shooting, shootings, shot, gunfire, gunman, murder, murdered, killed, stabbed, stabbing, protest, protests, protesters, unrest, riot, violence, looting, flood, flooding, floods, evacuate, evacuated, evacuation, gas leak, explosion, hijack, hijacking, hijacked, armed robbery, hostage, missing child, drowned, drowning, road closed, road closure, shutdown, taxi strike, taxi violence, manhunt, wanted, warning";
+export function isUrgent(n, now = Date.now(), hours = 36) {
+  if (n.at && now - Date.parse(n.at) > hours * 3600e3) return false;
+  const re = localWordsRe(URGENT_WORDS);
+  return !!(re && re.test(n.title));
+}
 // notWords: stories naming one of these are left out (Dunoon stories, which have their own list)
 export function pickLocal(lists, words, now = Date.now(), notWords = "") {
   const re = localWordsRe(words); if (!re) return [];
