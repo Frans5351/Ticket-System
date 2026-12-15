@@ -12301,6 +12301,53 @@ async function erPubDone(){
   };
 })();
 
+// Water form: signed-in trustees and admins also see who has already sent this month's water reading,
+// and who is still to send (Franco, Dec 2026 — like the ticks on the electricity meters). Residents and
+// people who are not signed in never see it. Readings emailed straight to the managing agent are not in
+// the app, so they cannot show here.
+function wrSentAllowed(){ return typeof ptElecAllowed === 'function' && ptElecAllowed(); }
+async function wrSentPaint(){
+  var form = document.getElementById('wr-unit'); if(!form) return;
+  var old = document.getElementById('wr-sent'); if(old) old.remove();
+  if(!wrSentAllowed()) return;
+  var card = form.closest ? form.closest('.pub-card') : null; if(!card) return;
+  var box = document.createElement('div'); box.id = 'wr-sent'; box.className = 'pub-card';
+  box.innerHTML = '<div style="font:400 13px var(--sans);color:var(--muted)">Checking who has sent this month’s water reading…</div>';
+  card.parentNode.insertBefore(box, card);
+  var ym = wrLocalDate().slice(0, 7);
+  try {
+    if(!WR.loaded){ try { var m = await sbGetSetting('water_marks'); WR.marks = (m && typeof m === 'object') ? m : (typeof m === 'string' ? JSON.parse(m) : {}); } catch(e){ WR.marks = {}; } }
+    await wrLoadMonth(ym, true);
+  } catch(e){}
+  if(!document.body.contains(box) || !wrSentAllowed()){ box.remove(); return; }
+  var d = wrRowsFor(ym), sent = d.houses.filter(function(x){ return x.received; }), todo = d.houses.filter(function(x){ return !x.received; });
+  var day = function(e){ return e && e.date ? blEsc(blDate(e.date)) : ''; };
+  var chip = function(x){
+    var done = x.received, e = x.latest, k = blEsc(x.house.key);
+    return '<button type="button" onclick="wrSentPick(\'' + k + '\')" title="' + (done ? blEsc(wrHow(e)) : 'Not sent yet') + '" style="min-height:48px;padding:4px 2px;border-radius:10px;border:1.5px solid ' + (done ? 'var(--green-bd,rgba(74,222,158,.5))' : 'var(--border2)') + ';background:' + (done ? 'var(--green-bg,rgba(74,222,158,.12))' : 'var(--surface)') + ';color:var(--text2);font:600 15px var(--sans);cursor:pointer;line-height:1.2">'
+      + k + (done ? ' ✓' : '') + '<span style="display:block;font:400 10.5px var(--sans);color:var(--muted)">' + (done ? day(e) || 'sent' : 'not yet') + '</span></button>';
+  };
+  var stray = d.stray.length ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Also sent under another unit number: ' + d.stray.map(function(x){ return blEsc(x.house.key); }).join(', ') + '</div>' : '';
+  box.innerHTML = '<div class="pub-card-head"><span class="pub-step">👁</span><span><b>Who has sent ' + blEsc(wrLongMonth(ym)) + '’s reading</b><i>' + sent.length + ' of ' + d.houses.length + ' sent · only trustees see this</i></span></div>'
+    + (WR.tableMissing ? '<div style="font-size:12px;color:var(--muted)">The readings list could not be loaded just now.</div>' : '')
+    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">' + d.houses.map(chip).join('') + '</div>'
+    + (todo.length ? '<div style="font:400 13px/1.5 var(--sans);color:var(--text2);margin-top:10px"><b>Still to send:</b> ' + todo.map(function(x){ return blEsc(x.house.key); }).join(', ') + '</div>' : '<div style="font:600 13px var(--sans);color:var(--green);margin-top:10px">✅ Everyone has sent theirs this month.</div>')
+    + stray
+    + '<div style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5">Readings emailed straight to the managing agent are not in the app, so they don’t show here. Tap a unit to fill it in below.</div>';
+}
+function wrSentPick(k){ var el = document.getElementById('wr-unit'); if(!el) return; el.value = k; try { wrPubLookup(); } catch(e){} }
+(function(){
+  var render0 = renderWaterReadingForm;
+  renderWaterReadingForm = function(opts){
+    render0(opts);
+    var tries = 0, go = function(){
+      if(!document.getElementById('wr-unit')){ if(++tries < 20) setTimeout(go, 150); return; }      // the form waits for settings before it draws
+      wrSentPaint();
+    };
+    go();
+  };
+})();
+
 // ═══ Public issues list on the report page (?report) + "urgent" tick box ══════
 // Residents see the current issues and their status without logging in, can add
 // an update, and can say "this has been fixed" (a trustee confirms by closing).
@@ -12734,7 +12781,7 @@ function ptInject(){
     }
     ptRender(); ptLoad().then(function(){ ptDeep(); ptRender(); ptDeepShow(); });
     ptShowMeterBtn(); ptElecVis();
-    if(typeof taRender === 'function' && !PT.elecHook){ PT.elecHook = true; var t0 = taRender; taRender = function(){ var r = t0.apply(this, arguments); try { ptElecVis(); } catch(e){} return r; }; }      // follows the sign-in and sign-out
+    if(typeof taRender === 'function' && !PT.elecHook){ PT.elecHook = true; var t0 = taRender; taRender = function(){ var r = t0.apply(this, arguments); try { ptElecVis(); } catch(e){} try { if(PT.meter === 'water' && !!document.getElementById('wr-sent') !== wrSentAllowed()) wrSentPaint(); } catch(e){} return r; }; }      // follows the sign-in and sign-out
     ['em', 'ag', 'cs'].forEach(function(k){ ptCRender(k); ptCLoad(k).then(function(){ ptCRender(k); }); });
     ptDRender(); ptDLoad().then(ptDRender);
     ptWLoad().then(ptWRender);
