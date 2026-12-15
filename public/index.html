@@ -10582,9 +10582,9 @@ async function submitWaterReading(){
     var shots = [];
     for(var i = 0; i < files.length; i++){
       var compressed;
-      try { compressed = await publicCompressPhoto(files[i]); }
-      catch(e){ var bad = new Error('unreadable file'); bad.wrBadFile = (files[i] && files[i].name) || 'One of the files'; throw bad; }
-      shots.push({ name:compressed.name, type:compressed.type, dataUrl:compressed.data });
+      try { compressed = await meterPhotoPrep(files[i], 'water', unit); }
+      catch(e){ var bad = new Error('unreadable file'); bad.wrBadFile = (files[i] && files[i].name) || 'One of the files'; bad.photoInfo = e && e.photoInfo; throw bad; }
+      shots.push({ name:compressed.name, type:compressed.type, dataUrl:compressed.data, raw:!!compressed.raw });
     }
     var SHOTS_BUDGET = 3900000, shotsSize = function(){ return shots.reduce(function(n, a){ return n + a.dataUrl.length; }, 0); };
     var tiers = [[1600, 0.7], [1400, 0.6], [1280, 0.5], [1024, 0.5], [800, 0.45]];
@@ -10594,6 +10594,7 @@ async function submitWaterReading(){
     // The email: everything, unless it still can't fit (then the rest is on the list and in Drive regardless).
     var notifyAtt = [], NOTIFY_BUDGET = 4200000, notifyUsed = 0;
     shots.forEach(function(a){
+      if(a.raw){ notifyAtt.push({ name:a.name, type:a.type, skipped:true, sizeMB:(a.dataUrl.length * 0.75 / 1048576).toFixed(1) }); return; }
       if(notifyUsed + a.dataUrl.length <= NOTIFY_BUDGET){ notifyAtt.push({ name:a.name, type:a.type, dataUrl:a.dataUrl }); notifyUsed += a.dataUrl.length; }
       else notifyAtt.push({ name:a.name, type:a.type, skipped:true, sizeMB:(a.dataUrl.length * 0.75 / 1048576).toFixed(1) });
     });
@@ -10619,7 +10620,7 @@ async function submitWaterReading(){
       try { localStorage.setItem('pm_wr_unit', wrUnitKey(unit)); } catch(e){}
       var rowData = { unit:wrUnitKey(unit), unitTyped:String(unit), month:today.slice(0, 7), date:today, submittedAt:now.getTime(), emailed:sendEmail, emailSkipped:!sendEmail, copyTo:copyTo, copySent:copySent,
         value:wrParseValue(valueRaw) != null ? wrParseValue(valueRaw) : wrParseValue(note), valueRaw:valueRaw, note:note, source:'form',
-        photos:await Promise.all(shots.slice(0, MAX_PUBLIC_PHOTOS).map(async function(a){ return { name:a.name, type:'image/jpeg', data:await wrShrink(a.dataUrl) }; })),
+        photos:await Promise.all(shots.filter(function(a){ return !a.raw; }).slice(0, MAX_PUBLIC_PHOTOS).map(async function(a){ return { name:a.name, type:'image/jpeg', data:await wrShrink(a.dataUrl) }; })),
         photoCount:files.length, photosNotEmailed:notifyAtt.filter(function(a){ return a.skipped; }).map(function(a){ return a.name; }) };
       await sbUpsert('water_readings', id, rowData);
       var toFile = shots.map(function(a){ return { name:a.name, type:a.type, dataUrl:a.dataUrl }; });
@@ -10630,11 +10631,12 @@ async function submitWaterReading(){
       }
       saved = true;
       if(toFile.length) wrFile(id, toFile).then(function(j){
-        if(!j || !j.ok){ try { sbUpsert('water_readings', id, Object.assign({}, rowData, { driveError:String((j && j.error) || 'the photo could not be sent for filing').slice(0, 200) })); } catch(e){} }
+        if(!j || !j.ok){ try { sbUpsert('water_readings', id, Object.assign({}, rowData, { driveError:String((j && j.error) || 'the photo could not be sent for filing').slice(0, 200) })); } catch(e){}
+          meterAlert('water', 'filing', { unit:unit, error:String((j && j.error) || 'the photo could not be sent for filing'), emailed:sendEmail, test:!sendEmail }); }
         wrPubFiled(j, !!valueRaw, !sendEmail);
       });
       else setTimeout(function(){ wrPubFiled(null, false, !sendEmail, 'nophoto'); }, 0);
-    } catch(e){ console.warn('water reading not recorded', e); saveErr = String((e && e.message) || e); setTimeout(function(){ wrPubFiled(null); }, 0); }
+    } catch(e){ console.warn('water reading not recorded', e); saveErr = String((e && e.message) || e); meterAlert('water', 'save', { unit:unit, error:saveErr, emailed:sendEmail, test:!sendEmail }); setTimeout(function(){ wrPubFiled(null); }, 0); }
     // Test mode sends no email, so if the reading wasn't stored nothing happened at all — say so.
     if(!sendEmail && !saved){ var te = new Error('test reading not saved: ' + saveErr); te.wrTest = true; throw te; }
     wrHost().innerHTML = ''
@@ -10648,7 +10650,8 @@ async function submitWaterReading(){
     window.scrollTo(0, 0);
   } catch(e){
     console.warn('water reading submit', e);
-    showPublicErr(e && e.wrBadFile ? '“' + e.wrBadFile + '” isn’t a photo this phone can read (videos and some file types don’t work). Remove it and use the Take photo button instead.' : e && e.wrTest ? 'The test reading could not be saved, so nothing was filed. The usual cause is that the water_readings table has not been created yet — run WATER_READINGS_SETUP.sql in Supabase. (' + String(e.message).slice(0, 160) + ')' : 'Sorry — the reading couldn’t be sent. Please check your connection and try again, or WhatsApp a photo of your meter to a trustee.');
+    meterAlert('water', e && e.wrBadFile ? 'photo' : 'submit', { unit:unit, error:String((e && e.message) || e), file:e && e.wrBadFile ? String(e.wrBadFile) : '', photo:(e && e.photoInfo) || null, typed:valueRaw, test:!sendEmail });
+    showPublicErr(e && e.wrBadFile ? '“' + e.wrBadFile + '” isn’t a photo this phone can read (videos and some file types don’t work). Remove it and try the Take photo button, or type the reading and send it without a photo. The body corporate has been told about this problem.' : e && e.wrTest ? 'The test reading could not be saved, so nothing was filed. The usual cause is that the water_readings table has not been created yet — run WATER_READINGS_SETUP.sql in Supabase. (' + String(e.message).slice(0, 160) + ')' : 'Sorry — the reading couldn’t be sent. Please check your connection and try again, or WhatsApp a photo of your meter to a trustee. The body corporate has been told about this problem.');
     if(btn){ btn.disabled = false; btn.style.opacity = ''; wrEmailToggle(); }
   }
 }
@@ -10801,6 +10804,40 @@ function wrCanMark(){ return wrCanOpen(); }
 function wrWho(){ return (_currentUserObj && (_currentUserObj.name || _currentUserObj.username)) || 'admin'; }
 function wrMonths(){ var out = [], m = WR_FIRST_MONTH, now = new Date(), last = blAddMonths(now.toISOString().slice(0, 7), 1); while(m <= last){ out.push(m); m = blAddMonths(m, 1); } return out.reverse(); }
 // Shrink a photo for storage (the full-size copy went out in the email).
+// ── When a meter reading upload goes wrong ──────────────────────────────────
+// Emails the body corporate inbox (functions/reading-alert.js) so a trustee can
+// look at it the same day instead of hearing about it weeks later. Fire and
+// forget: it never gets in the resident's way. One alert per problem per page.
+function meterAlert(kind, stage, detail){
+  try {
+    var d = detail || {}, key = kind + '|' + stage + '|' + String(d.error || '').slice(0, 60) + '|' + String(d.file || '');
+    window._meterAlerted = window._meterAlerted || {};
+    if(window._meterAlerted[key]) return;
+    window._meterAlerted[key] = 1;
+    var body = Object.assign({ kind:kind, stage:stage, page:String(location.href).split('#')[0].slice(0, 200), ua:String(navigator.userAgent || '').slice(0, 300),
+      signedIn:(typeof publicStaffNoLimit === 'function') ? publicStaffNoLimit() : false }, d);
+    fetch('/api/reading-alert', { method:'POST', headers:{ 'Content-Type':'application/json' }, keepalive:true, body:JSON.stringify(body) }).catch(function(){});
+  } catch(e){}
+}
+// A meter photo for the public forms. Normally a resized JPEG; if this phone's
+// browser can't open the picture at all, the original file is sent as-is (when
+// it is small enough) so the reading still arrives — and the inbox is told.
+async function meterPhotoPrep(file, kind, unit){
+  try { return await publicCompressPhoto(file); }
+  catch(e){
+    var info = (e && e.photoInfo) || { name:String((file && file.name) || ''), type:String((file && file.type) || '(none)'), sizeMB:file && file.size ? (file.size / 1048576).toFixed(1) : '?' };
+    var mime = /^image\//i.test((file && file.type) || '') ? file.type.toLowerCase() : (info.heic ? 'image/heic' : '');
+    if(mime && file.size && file.size <= 2.8 * 1048576){
+      try {
+        var raw = await new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(r.result); }; r.onerror = function(){ rej(new Error('read failed')); }; r.readAsDataURL(file); });
+        raw = 'data:' + mime + ';base64,' + String(raw).split(',')[1];
+        meterAlert(kind, 'photo-original', { unit:unit, error:'The phone could not convert the photo, so the original file was sent instead (filed in Drive, not attached to the email).', photo:info });
+        return { name:String(file.name || 'meter-photo'), type:mime, data:raw, raw:true };
+      } catch(e2){}
+    }
+    throw e;
+  }
+}
 function wrShrink(dataUrl, maxDim, q){
   return new Promise(function(resolve){
     try {
@@ -11418,9 +11455,9 @@ async function submitElectricityReading(){
     var shots = [];
     for(var i = 0; i < files.length; i++){
       var compressed;
-      try { compressed = await publicCompressPhoto(files[i]); }
-      catch(e){ var bad = new Error('unreadable file'); bad.erBadFile = (files[i] && files[i].name) || 'One of the files'; throw bad; }
-      shots.push({ name:compressed.name, type:compressed.type, dataUrl:compressed.data });
+      try { compressed = await meterPhotoPrep(files[i], 'electricity', unit); }
+      catch(e){ var bad = new Error('unreadable file'); bad.erBadFile = (files[i] && files[i].name) || 'One of the files'; bad.photoInfo = e && e.photoInfo; throw bad; }
+      shots.push({ name:compressed.name, type:compressed.type, dataUrl:compressed.data, raw:!!compressed.raw });
     }
     var SHOTS_BUDGET = 3900000, shotsSize = function(){ return shots.reduce(function(n, a){ return n + a.dataUrl.length; }, 0); };
     var tiers = [[1600, 0.7], [1400, 0.6], [1280, 0.5], [1024, 0.5], [800, 0.45]];
@@ -11430,6 +11467,7 @@ async function submitElectricityReading(){
     // The email: everything, unless it still can't fit (then the rest is on the list and in Drive regardless).
     var notifyAtt = [], NOTIFY_BUDGET = 4200000, notifyUsed = 0;
     shots.forEach(function(a){
+      if(a.raw){ notifyAtt.push({ name:a.name, type:a.type, skipped:true, sizeMB:(a.dataUrl.length * 0.75 / 1048576).toFixed(1) }); return; }
       if(notifyUsed + a.dataUrl.length <= NOTIFY_BUDGET){ notifyAtt.push({ name:a.name, type:a.type, dataUrl:a.dataUrl }); notifyUsed += a.dataUrl.length; }
       else notifyAtt.push({ name:a.name, type:a.type, skipped:true, sizeMB:(a.dataUrl.length * 0.75 / 1048576).toFixed(1) });
     });
@@ -11455,7 +11493,7 @@ async function submitElectricityReading(){
       try { localStorage.setItem('pm_er_unit', erUnitKey(unit)); } catch(e){}
       var rowData = { unit:erUnitKey(unit), unitTyped:String(unit), month:today.slice(0, 7), date:today, submittedAt:now.getTime(), emailed:sendEmail, emailSkipped:!sendEmail, copyTo:copyTo, copySent:copySent,
         value:erParseValue(valueRaw) != null ? erParseValue(valueRaw) : erParseValue(note), valueRaw:valueRaw, note:note, source:'form',
-        photos:await Promise.all(shots.slice(0, MAX_PUBLIC_PHOTOS).map(async function(a){ return { name:a.name, type:'image/jpeg', data:await erShrink(a.dataUrl) }; })),
+        photos:await Promise.all(shots.filter(function(a){ return !a.raw; }).slice(0, MAX_PUBLIC_PHOTOS).map(async function(a){ return { name:a.name, type:'image/jpeg', data:await erShrink(a.dataUrl) }; })),
         photoCount:files.length, photosNotEmailed:notifyAtt.filter(function(a){ return a.skipped; }).map(function(a){ return a.name; }) };
       await sbUpsert('electricity_readings', id, rowData);
       var toFile = shots.map(function(a){ return { name:a.name, type:a.type, dataUrl:a.dataUrl }; });
@@ -11466,11 +11504,12 @@ async function submitElectricityReading(){
       }
       saved = true;
       if(toFile.length) erFile(id, toFile).then(function(j){
-        if(!j || !j.ok){ try { sbUpsert('electricity_readings', id, Object.assign({}, rowData, { driveError:String((j && j.error) || 'the photo could not be sent for filing').slice(0, 200) })); } catch(e){} }
+        if(!j || !j.ok){ try { sbUpsert('electricity_readings', id, Object.assign({}, rowData, { driveError:String((j && j.error) || 'the photo could not be sent for filing').slice(0, 200) })); } catch(e){}
+          meterAlert('electricity', 'filing', { unit:unit, error:String((j && j.error) || 'the photo could not be sent for filing'), emailed:sendEmail, test:!sendEmail }); }
         erPubFiled(j, !!valueRaw, !sendEmail);
       });
       else setTimeout(function(){ erPubFiled(null, false, !sendEmail, 'nophoto'); }, 0);
-    } catch(e){ console.warn('electricity reading not recorded', e); saveErr = String((e && e.message) || e); setTimeout(function(){ erPubFiled(null); }, 0); }
+    } catch(e){ console.warn('electricity reading not recorded', e); saveErr = String((e && e.message) || e); meterAlert('electricity', 'save', { unit:unit, error:saveErr, emailed:sendEmail, test:!sendEmail }); setTimeout(function(){ erPubFiled(null); }, 0); }
     // Test mode sends no email, so if the reading wasn't stored nothing happened at all — say so.
     if(!sendEmail && !saved){ var te = new Error('test reading not saved: ' + saveErr); te.erTest = true; throw te; }
     erHost().innerHTML = ''
@@ -11484,7 +11523,8 @@ async function submitElectricityReading(){
     window.scrollTo(0, 0);
   } catch(e){
     console.warn('electricity reading submit', e);
-    showPublicErr(e && e.erBadFile ? '“' + e.erBadFile + '” isn’t a photo this phone can read (videos and some file types don’t work). Remove it and use the Take photo button instead.' : e && e.erTest ? 'The test reading could not be saved, so nothing was filed. The usual cause is that the electricity_readings table has not been created yet — run ELECTRICITY_READINGS_SETUP.sql in Supabase. (' + String(e.message).slice(0, 160) + ')' : 'Sorry — the reading couldn’t be sent. Please check your connection and try again, or WhatsApp a photo of your meter to a trustee.');
+    meterAlert('electricity', e && e.erBadFile ? 'photo' : 'submit', { unit:unit, error:String((e && e.message) || e), file:e && e.erBadFile ? String(e.erBadFile) : '', photo:(e && e.photoInfo) || null, typed:valueRaw, test:!sendEmail });
+    showPublicErr(e && e.erBadFile ? '“' + e.erBadFile + '” isn’t a photo this phone can read (videos and some file types don’t work). Remove it and try the Take photo button, or type the reading and send it without a photo. The body corporate has been told about this problem.' : e && e.erTest ? 'The test reading could not be saved, so nothing was filed. The usual cause is that the electricity_readings table has not been created yet — run ELECTRICITY_READINGS_SETUP.sql in Supabase. (' + String(e.message).slice(0, 160) + ')' : 'Sorry — the reading couldn’t be sent. Please check your connection and try again, or WhatsApp a photo of your meter to a trustee. The body corporate has been told about this problem.');
     if(btn){ btn.disabled = false; btn.style.opacity = ''; erEmailToggle(); }
   }
 }
@@ -30598,34 +30638,95 @@ function publicReadVideo(file){
   });
 }
 
-function publicCompressPhoto(file){
-  return new Promise(function(resolve, reject){
-    var reader = new FileReader();
-    reader.onload = function(){
-      var img = new Image();
-      img.onload = function(){
-        var maxDim = 1600;
-        var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        var w = Math.round(img.width * scale);
-        var h = Math.round(img.height * scale);
-        var canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        // Iterate quality down until ≤ ~1MB
-        var quality = 0.85;
-        var data = canvas.toDataURL('image/jpeg', quality);
-        while(data.length > 1_400_000 && quality > 0.4){
-          quality -= 0.1;
-          data = canvas.toDataURL('image/jpeg', quality);
-        }
-        resolve({name: file.name.replace(/\.(png|gif|webp|heic|heif)$/i, '.jpg'), type: 'image/jpeg', data: data});
-      };
-      img.onerror = function(){ reject(new Error('Could not read image')); };
-      img.src = reader.result;
-    };
-    reader.onerror = function(){ reject(new Error('Could not read file')); };
-    reader.readAsDataURL(file);
+// Photos from phones come in many shapes: iPhone HEIC/HEIF, huge 50–200 MP
+// Android shots, files with no type, pictures picked inside WhatsApp/Gmail.
+// Decoding tries, in order: createImageBitmap (light on memory), the browser's
+// own <img> via an object URL, the old data-URL route, and finally — for
+// HEIC/HEIF that this browser can't show — a converter loaded on demand.
+// Rejects only when every route fails; err.photoInfo says what the file was.
+var PUB_PHOTO_MAX = 1600;
+function pubPhotoName(file){ return String((file && file.name) || 'photo.jpg').replace(/\.(png|gif|webp|heic|heif|bmp|tiff?|avif|dng)$/i, '.jpg').replace(/^(?!.*\.jpe?g$)(.*)$/i, '$1.jpg'); }
+function pubLooksHeic(file, head){
+  if(/hei[cf]/i.test((file && file.type) || '') || /\.hei[cf]$/i.test((file && file.name) || '')) return true;
+  return !!head && /ftyp(heic|heix|hevc|hevx|heim|heis|mif1|msf1)/.test(head);
+}
+function pubReadHead(file){
+  return new Promise(function(resolve){
+    try { var r = new FileReader(); r.onload = function(){ var b = new Uint8Array(r.result), t = ''; for(var i = 0; i < b.length; i++) t += String.fromCharCode(b[i]); resolve(t); }; r.onerror = function(){ resolve(''); }; r.readAsArrayBuffer(file.slice(0, 32)); }
+    catch(e){ resolve(''); }
   });
+}
+function pubCanvasJpeg(src, w0, h0){
+  var scale = Math.min(1, PUB_PHOTO_MAX / Math.max(w0, h0));
+  var w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+  var canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(src, 0, 0, w, h);
+  var quality = 0.85, data = canvas.toDataURL('image/jpeg', quality);
+  while(data.length > 1400000 && quality > 0.4){ quality -= 0.1; data = canvas.toDataURL('image/jpeg', quality); }
+  if(!/^data:image\/jpeg;base64,.{100}/.test(data)) throw new Error('canvas gave no picture');
+  return data;
+}
+function pubImgFromUrl(url){
+  return new Promise(function(resolve, reject){
+    var img = new Image();
+    img.onload = function(){ if(img.naturalWidth && img.naturalHeight) resolve(img); else reject(new Error('empty image')); };
+    img.onerror = function(){ reject(new Error('image would not load')); };
+    img.src = url;
+  });
+}
+async function pubDecodeBlob(blob){
+  var tried = [];
+  if(typeof createImageBitmap === 'function'){
+    try {
+      var bmp = await createImageBitmap(blob, { imageOrientation:'from-image' });
+      try { return pubCanvasJpeg(bmp, bmp.width, bmp.height); } finally { try { bmp.close(); } catch(e){} }
+    } catch(e){ tried.push('bitmap: ' + (e && e.message || e)); }
+  }
+  try {
+    var url = URL.createObjectURL(blob);
+    try { var img = await pubImgFromUrl(url); return pubCanvasJpeg(img, img.naturalWidth, img.naturalHeight); }
+    finally { setTimeout(function(){ try { URL.revokeObjectURL(url); } catch(e){} }, 0); }
+  } catch(e){ tried.push('img: ' + (e && e.message || e)); }
+  try {
+    var dataUrl = await new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(r.result); }; r.onerror = function(){ rej(new Error('could not read file')); }; r.readAsDataURL(blob); });
+    var img2 = await pubImgFromUrl(dataUrl);
+    return pubCanvasJpeg(img2, img2.naturalWidth, img2.naturalHeight);
+  } catch(e){ tried.push('dataurl: ' + (e && e.message || e)); }
+  var err = new Error('Could not read image'); err.tried = tried; throw err;
+}
+var _pubHeicLib = null;
+function pubLoadHeicLib(){
+  if(window.heic2any) return Promise.resolve(window.heic2any);
+  if(_pubHeicLib) return _pubHeicLib;
+  _pubHeicLib = new Promise(function(resolve, reject){
+    var sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+    sc.onload = function(){ window.heic2any ? resolve(window.heic2any) : reject(new Error('HEIC converter missing')); };
+    sc.onerror = function(){ _pubHeicLib = null; reject(new Error('HEIC converter could not load')); };
+    document.head.appendChild(sc);
+  });
+  return _pubHeicLib;
+}
+function pubPhotoInfo(file, head, tried){
+  return { name:String((file && file.name) || '').slice(0, 120), type:String((file && file.type) || '(none)'), sizeMB:file && file.size ? (file.size / 1048576).toFixed(1) : '?', heic:pubLooksHeic(file, head), tried:(tried || []).join(' | ').slice(0, 400) };
+}
+async function publicCompressPhoto(file){
+  var head = '';
+  try { return { name:pubPhotoName(file), type:'image/jpeg', data:await pubDecodeBlob(file) }; }
+  catch(e){
+    var tried = (e && e.tried) || [String(e && e.message || e)];
+    head = await pubReadHead(file);
+    if(pubLooksHeic(file, head)){
+      try {
+        var conv = await pubLoadHeicLib();
+        var out = await conv({ blob:file, toType:'image/jpeg', quality:0.85 });
+        if(Array.isArray(out)) out = out[0];
+        return { name:pubPhotoName(file), type:'image/jpeg', data:await pubDecodeBlob(out) };
+      } catch(e2){ tried.push('heic: ' + (e2 && e2.message || e2)); }
+    }
+    var err = new Error('Could not read image'); err.photoInfo = pubPhotoInfo(file, head, tried); throw err;
+  }
 }
 
 function showPublicErr(msg){
