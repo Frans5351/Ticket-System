@@ -170,9 +170,28 @@ async function list(cfg, prefix, staffView, all) {
       (inv || []).forEach((v) => { if (v && v.id) invBy[String(v.id).slice(prefix.length)] = v; });
     } catch (e) { /* the list still shows; the quotes are simply left out */ }
   }
+  // Signed-in staff (all=1) see every image attached to every ticket, not only the ones ticked for residents.
+  const imgBy = {};
+  if (all && staffView) {
+    const ids = [...new Set(rows.flatMap((r) => (Array.isArray(r.data.linkedDocIds) ? r.data.linkedDocIds : []).map(String)).filter((x) => PHOTO_ID.test(x)))];
+    for (let i = 0; i < ids.length; i += 40) {
+      try {
+        const chunk = ids.slice(i, i + 40);
+        const meta = await supa(cfg, "/rest/v1/invoices?id=in.(" + chunk.map((x) => '"' + prefix + x + '"').map(encodeURIComponent).join(",") + ")&select=id,type:data->>type");
+        (meta || []).forEach((m) => { if (m && m.id && IMAGE_TYPES.includes(String(m.type || "").toLowerCase())) imgBy[String(m.id).slice(prefix.length)] = true; });
+      } catch (e) { /* the list still shows; those pictures are simply left out */ }
+    }
+  }
   const out = rows.map((r) => {
     const t = shape(String(r.id), prefix, r.data, pubBy[r.id], staffView, invBy);
-    if (all) { t.onList = onList(r.data, now); if (!t.onList) t.photos = []; }      // photos are only served for issues on the residents' list
+    if (all) {
+      t.onList = onList(r.data, now);
+      if (staffView) {
+        const have = new Set(t.photos.map((p) => p.id)), after = (Array.isArray(r.data.afterPhotos) ? r.data.afterPhotos : []).map(String);
+        (Array.isArray(r.data.linkedDocIds) ? r.data.linkedDocIds : []).map(String).forEach((x) => { if (imgBy[x] && !have.has(x)) { have.add(x); t.photos.push({ id: x, after: after.includes(x), staff: true }); } });
+        t.photos = t.photos.slice(0, 40);
+      } else if (!t.onList) t.photos = [];
+    }
     return t;
   });
   const fin = (t) => (t.status === "closed" || t.status === "done" ? 1 : 0);
@@ -188,31 +207,35 @@ function fromDataUrl(v) {
   if (!m || !IMAGE_TYPES.includes(m[1].toLowerCase())) return null;
   return { type: m[1].toLowerCase(), bytes: Buffer.from(m[2], "base64") };
 }
-const imageResponse = (img) => new Response(img.bytes, { status: 200, headers: { "Content-Type": img.type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
+const imageResponse = (img, priv) => new Response(img.bytes, { status: 200, headers: { "Content-Type": img.type, "Cache-Control": priv ? "private, no-store" : "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
 const noPhoto = () => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
-async function servePhoto(cfg, prefix, ticketId, photoId, size) {
+async function servePhoto(cfg, prefix, ticketId, photoId, size, staffView) {
   if (!/^[\w.-]{3,80}$/.test(ticketId) || !PHOTO_ID.test(photoId)) return noPhoto();
   const rowId = prefix + ticketId;
   const rows = await supa(cfg, "/rest/v1/tickets?id=eq." + encodeURIComponent(rowId) + "&select=id,data&limit=1");
   const d = rows && rows[0] && rows[0].data;
-  if (!d || !onList(d, Date.now()) || !publicPhotoIds(d).includes(photoId)) return noPhoto();
+  const linked = d && Array.isArray(d.linkedDocIds) ? d.linkedDocIds.map(String) : [];
+  const allowed = d && (staffView ? linked.includes(photoId) : (onList(d, Date.now()) && publicPhotoIds(d).includes(photoId)));
+  if (!allowed) return noPhoto();
   const invRow = encodeURIComponent(prefix + photoId);
   // the small fields first — the full picture can be megabytes
   const meta = await supa(cfg, "/rest/v1/invoices?id=eq." + invRow + "&select=id,thumb:data->>thumb,type:data->>type,url:data->>url&limit=1");
   const m = meta && meta[0];
   if (!m) return noPhoto();
-  if (size === "thumb") { const t = fromDataUrl(m.thumb); if (t) return imageResponse(t); }
+  if (size === "thumb") { const t = fromDataUrl(m.thumb); if (t) return imageResponse(t, staffView); }
   const type = String(m.type || "").toLowerCase();
   if (m.url && IMAGE_TYPES.includes(type) && String(m.url).startsWith(String(cfg.supaUrl).replace(/\/+$/, "") + "/storage/v1/object/public/")) {
-    return new Response(null, { status: 302, headers: { Location: m.url, "Cache-Control": "public, max-age=3600" } });
+    if (staffView) {      // fetched here and handed over, so a private ticket's picture is never behind a public link
+      try { const f = await fetch(m.url); if (f.ok) return imageResponse({ type: type, bytes: Buffer.from(await f.arrayBuffer()) }, true); } catch (e) { /* fall through to the stored copy */ }
+    } else return new Response(null, { status: 302, headers: { Location: m.url, "Cache-Control": "public, max-age=3600" } });
   }
   const full = await supa(cfg, "/rest/v1/invoices?id=eq." + invRow + "&select=d:data->>data&limit=1");
   let img = fromDataUrl(full && full[0] && full[0].d);
   if (!img) {                                                     // oldest uploads: the file sits in its own table
     try { const old = await supa(cfg, "/rest/v1/invoice_files?id=eq." + invRow + "&select=file_data&limit=1"); img = fromDataUrl(old && old[0] && old[0].file_data); } catch (e) { img = null; }
   }
-  if (!img) { const t = fromDataUrl(m.thumb); if (t) return imageResponse(t); }     // better small than nothing
-  return img ? imageResponse(img) : noPhoto();
+  if (!img) { const t = fromDataUrl(m.thumb); if (t) return imageResponse(t, staffView); }     // better small than nothing
+  return img ? imageResponse(img, staffView) : noPhoto();
 }
 
 export default async function handler(req) {
@@ -232,7 +255,7 @@ export default async function handler(req) {
         return jsonResponse(200, { ok: true, ticket: shape(prefix + one, prefix, d1, await loadPub(cfg, prefix + one), true) });
       } catch (e) { return errorResponse(502, "Could not load the updates: " + e.message); }
     }
-    if (q.has("photo")) { try { return await servePhoto(cfg, prefix, q.get("photo") || "", q.get("p") || "", q.get("size") === "thumb" ? "thumb" : "full"); } catch (e) { return noPhoto(); } }
+    if (q.has("photo")) { try { return await servePhoto(cfg, prefix, q.get("photo") || "", q.get("p") || "", q.get("size") === "thumb" ? "thumb" : "full", isStaffView(cfg, req.headers.get("x-pm-session") || "")); } catch (e) { return noPhoto(); } }
     const staffView = isStaffView(cfg, req.headers.get("x-pm-session") || "");
     if (q.get("all") === "1" && !staffView) return errorResponse(401, "Please sign out and sign in again, then retry.");
     try { return await list(cfg, prefix, staffView, q.get("all") === "1"); } catch (e) { return errorResponse(502, "Could not load the issues: " + e.message); }
