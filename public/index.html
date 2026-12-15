@@ -12369,10 +12369,20 @@ async function ptLoad(){
     var j = await r.json();
     if(!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('status ' + r.status));
     PT.list = j.tickets || []; PT.keep = j.keepClosedDays || 14; PT.error = '';
+    PT.all = (tok && ptCanManage() && document.getElementById('pt-card')) ? await ptLoadAll(tok) : null;      // a signed-in trustee sees every issue, grouped by status
     var mine = ptMine(), open = {}, drop = false; PT.list.forEach(function(t){ if(t.status !== 'closed' && t.status !== 'done') open[t.id] = 1; });
     Object.keys(mine).forEach(function(k){ if(!open[k]){ delete mine[k]; drop = true; } }); if(drop) ptMineSave();
   } catch(e){ PT.error = String((e && e.message) || e); if(!PT.list) PT.list = null; }
   return PT.list;
+}
+// Every issue in the scheme, any status and whether or not residents see it (staff only). On any failure
+// the trustee simply gets the residents' list, as before.
+async function ptLoadAll(tok){
+  try {
+    var r = await fetch('/api/public-tickets?all=1&prefix=' + encodeURIComponent(ptPrefix()), { headers:{ 'X-PM-Session':tok } });
+    var j = await r.json();
+    return (r.ok && j && j.ok && Array.isArray(j.tickets)) ? j.tickets : null;
+  } catch(e){ return null; }
 }
 async function ptPost(payload){
   try {
@@ -12428,7 +12438,7 @@ function ptRowHtml(o){
   return '<button type="button"' + (o.id ? ' id="' + o.id + '"' : '') + ' class="pt-row pt-row-' + o.kind + (o.half ? ' pt-row-half' : '') + '" aria-expanded="' + !!o.open + '"' + (o.controls ? ' aria-controls="' + o.controls + '"' : '') + ' onclick="' + o.onclick + '"' + (o.style ? ' style="' + o.style + '"' : '') + '>'
     + '<span class="pt-ic" aria-hidden="true">' + o.icon + '</span><span class="pt-tx"><span class="pt-tt">' + o.title + '</span>' + (o.sub ? '<span class="pt-st">' + o.sub + '</span>' : '') + '</span><span class="pt-cv" aria-hidden="true">' + PT_CHEV + '</span></button>';
 }
-function ptPut(t){ if(!t || !PT.list) return; PT.list = PT.list.map(function(x){ return x.id === t.id ? (x.metooUnits && !t.metooUnits ? Object.assign({}, t, { metooUnits:x.metooUnits }) : t) : x; }); }      // (the units behind “Me too” only come with a signed-in load)
+function ptPut(t){ if(!t || !PT.list) return; var swap = function(x){ return x.id === t.id ? Object.assign({}, t, x.metooUnits && !t.metooUnits ? { metooUnits:x.metooUnits } : {}, x.onList != null ? { onList:x.onList, photos:x.onList ? t.photos : [] } : {}) : x; }; PT.list = PT.list.map(swap); if(PT.all) PT.all = PT.all.map(swap); }      // (the units behind “Me too” only come with a signed-in load)
 
 // ── "Me too" — one tap instead of logging the same thing again ──────────────
 // The phone keeps a random id (so it counts once) and remembers which issues it ticked, so a second
@@ -12472,6 +12482,7 @@ function ptChip(t){
   var st = (typeof TKT_STATUS !== 'undefined' && TKT_STATUS[t.status]) || { bg:'var(--surface2)', color:'var(--text2)', border:'var(--border2)' };
   var chip = function(txt, bg, col, bd){ return '<span style="display:inline-block;padding:3px 9px;border-radius:99px;font:600 11px var(--sans);white-space:nowrap;background:' + bg + ';color:' + col + ';border:1px solid ' + bd + '">' + txt + '</span>'; };
   var h = t.fixed ? chip('✓ Reported fixed', 'var(--green-bg,rgba(74,222,158,.12))', 'var(--green,#1e9e6a)', 'var(--green-bd,rgba(74,222,158,.4))') : (t.status === 'closed' ? chip(ptEsc(t.statusLabel || t.status), st.bg, st.color, st.border) : '');
+  if(t.onList === false && t.status !== 'closed') h += (h ? ' ' : '') + chip('🔒 Trustees only', 'var(--surface2)', 'var(--muted)', 'var(--border2)');
   if(t.urgent) h += (h ? ' ' : '') + chip('🚨 Urgent', 'var(--red-bg,rgba(240,111,111,.1))', 'var(--red,#d9534f)', 'var(--red-bd,rgba(240,111,111,.35))');
   return h;
 }
@@ -12601,7 +12612,9 @@ function ptShowMeterBtn(){
 // A shared link carries &issue=<number>: open the list on that issue and bring it into view.
 function ptDeep(){
   if(!PT_DEEP || !PT.list) return; var k = PT_DEEP; PT_DEEP = '';
-  var t = PT.list.filter(function(x){ return String(x.number) === k || x.id === k; })[0];
+  var pick = function(l){ return (l || []).filter(function(x){ return String(x.number) === k || x.id === k; })[0]; };
+  var t = pick(PT.list);
+  if(PT.all && ptCanManage()){ t = pick(PT.all) || t; if(t){ PT.grp = PT.grp || {}; PT.grp[ptGroupOf(t)] = true; } }      // a trustee: roll down the group it is in
   PT.listOpen = true;
   if(t){ PT.open[t.id] = true; PT.deepId = t.id; } else PT.deepMiss = k;
 }
@@ -12611,6 +12624,12 @@ function ptDeepShow(){
     try { el.scrollIntoView({ block:'start' }); } catch(e){}
     el.style.boxShadow = '0 0 0 3px var(--accent)'; setTimeout(function(){ el.style.boxShadow = ''; }, 2600); };
   setTimeout(go, 250); setTimeout(function(){ var el = document.querySelector('.pt-item[data-issue]'); if(el) go(); }, 1200);      // again once the rows above it have loaded
+}
+// An issue a signed-in trustee sees that is not on the residents' list (closed, on hold, or never made
+// visible to everyone): residents can't see it or post on it here, so there is nothing to post from this page.
+function ptStaffOnlyNote(t){
+  var why = t.status === 'closed' ? 'This issue is closed, so residents no longer see it.' : t.status === 'on_hold' ? 'This issue is on hold, so it is off the residents’ list for now.' : 'This issue is not on the residents’ list (it was not made visible to everyone).';
+  return '<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface2);font:400 13px/1.5 var(--sans);color:var(--muted)">🔒 ' + why + ' To change it, open it in the main app.</div>';
 }
 function ptItemHtml(t){
   var open = !!PT.open[t.id], done = t.status === 'done' || t.status === 'closed', id = ptEsc(t.id), msg = PT.msg[t.id], chips = ptChip(t);
@@ -12630,7 +12649,7 @@ function ptItemHtml(t){
       + (done ? '<div style="margin-top:10px;font:600 13px/1.5 var(--sans);color:var(--green,#1e9e6a)">✓ The trustees have marked this as done. <span style="font-weight:400;color:var(--muted)">If something is still not right, say so below.</span></div>' : '')
       + (t.fixed && !done ? '<div style="margin-top:10px;font:400 13px/1.5 var(--sans);color:var(--green,#1e9e6a)">✓ ' + ptEsc(t.fixed.by || 'A resident') + ' said this is fixed (' + ptEsc(ptDay(t.fixed.at)) + '). The trustees will confirm it.</div>' : '')
       + ptUpdatesHtml(t)
-      + '<div style="margin-top:12px"><label for="pt-text-' + id + '" style="display:block;font:600 11px var(--sans);letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Add an update</label>'
+      + (t.onList === false ? ptStaffOnlyNote(t) : '<div style="margin-top:12px"><label for="pt-text-' + id + '" style="display:block;font:600 11px var(--sans);letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Add an update</label>'
       + '<textarea id="pt-text-' + id + '" rows="2" maxlength="600" placeholder="' + (done ? 'e.g. It is leaking again' : 'e.g. Still leaking this morning, or: the plumber came today') + '" style="' + inCss + ';resize:vertical"></textarea>'
       + '<input id="pt-name-' + id + '" type="text" maxlength="60" autocomplete="name" placeholder="Your name or unit (optional)" value="' + ptEsc(nm) + '" style="' + inCss + ';margin-top:8px">'
       + (msg ? '<div role="status" style="margin-top:8px;font:400 13px/1.45 var(--sans);color:' + (msg.ok ? 'var(--green,#1e9e6a)' : 'var(--red,#d9534f)') + '">' + ptEsc(msg.text) + '</div>' : '')
@@ -12639,9 +12658,9 @@ function ptItemHtml(t){
       +   (t.fixed || done ? '' : '<button type="button" ' + (PT.busy ? 'disabled ' : '') + 'onclick="ptAct(\'' + id + '\',\'fixed\')" style="flex:1 1 140px;min-height:46px;padding:10px 14px;border-radius:10px;border:1.5px solid var(--green-bd,rgba(74,222,158,.5));background:var(--green-bg,rgba(74,222,158,.12));color:var(--green,#1e9e6a);font:700 14px var(--sans);cursor:pointer">' + (PT.busy === t.id + ':fixed' ? 'Saving…' : '✓ This has been fixed') + '</button>')
       + '</div></div>'
       + '<div class="pt-share" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border2);display:flex;align-items:center;gap:10px;flex-wrap:wrap">' + ptWaLink(ptWaIssueText(t)) + '<span style="flex:1 1 150px;min-width:0;font:400 12px/1.45 var(--sans);color:var(--muted)">Sends the title, the status and a link. You choose who gets it.</span></div>'
-      + '</div>';
+      ) + '</div>';
   }
-  if(!done) h += ptMeTooHtml(t);
+  if(!done && t.onList !== false) h += ptMeTooHtml(t);
   return h + '</div>';
 }
 function ptRender(){
@@ -12654,6 +12673,7 @@ function ptRenderInto(host){
   // The list rolls up and down like the other rows. It starts rolled up; the line under the title
   // always says how many are open, so the count is visible without opening it. Issues the trustees
   // have marked Done stay at the bottom until the ticket is closed, which takes it off the list.
+  if(PT.all && ptCanManage()) return ptRenderAll(host);
   var isDone = function(t){ return t.status === 'done' || t.status === 'closed'; };
   var shut = PT.listOpen !== true, cur = (PT.list || []).filter(function(t){ return !isDone(t); }), fin = (PT.list || []).filter(isDone);
   var sub = PT.list ? cur.length + ' open' + (fin.length ? ' · ' + fin.length + ' done' : '') : (PT.error ? 'Couldn’t be loaded just now' : 'Loading…');
@@ -12670,6 +12690,40 @@ function ptRenderInto(host){
   }
   host.innerHTML = h + '</div>';
 }
+// Signed-in trustees, admin and the managing agent see EVERY issue here, not only the ones on the residents'
+// list, grouped by where each one stands (Franco, Dec 2026). Each status is a bar with its count, rolled up
+// to start with; tap it to roll its issues down. Residents still get the list above, unchanged.
+var PT_GROUPS = [['open', 'Open', '🆕'], ['awaiting_quote', 'Obtaining quotes', '📝'], ['awaiting_trustee_approval', 'Awaiting trustee approval', '🗳️'], ['work_in_progress', 'Work in progress', '🔧'], ['on_hold', 'On hold', '⏸️'], ['done', 'Done', '✅'], ['closed', 'Closed', '🔒']];
+function ptGroupOf(t){ var s = t.status; return PT_GROUPS.some(function(g){ return g[0] === s; }) ? s : 'open'; }
+function ptRenderAll(host){
+  var all = PT.all || [], by = {};
+  all.forEach(function(t){ var g = ptGroupOf(t); (by[g] = by[g] || []).push(t); });
+  var n = function(k){ return (by[k] || []).length; }, live = all.length - n('done') - n('closed');
+  var sub = all.length + ' issue' + (all.length === 1 ? '' : 's') + ' · ' + live + ' still open' + (n('closed') ? ' · ' + n('closed') + ' closed' : '');
+  var shut = PT.listOpen !== true;
+  var head = ptRowHtml({ id:'pt-list-btn', kind:'issues', icon:'📋', title:'All issues logged', sub:sub, open:!shut, controls:'pt-list-body', onclick:'ptListToggle()' });
+  if(shut){ host.innerHTML = head; return; }
+  var h = head + '<div id="pt-list-body" style="margin-top:10px"><div style="display:flex;align-items:flex-start;gap:8px;margin:0 2px 10px"><div style="flex:1;min-width:0;font:400 12.5px/1.5 var(--sans);color:var(--muted)">You are signed in, so you see every issue, grouped by where it stands. Tap a group to see its issues. Residents only see the open issues on their list.</div>'
+    + '<button type="button" onclick="ptRefresh()" style="flex:none;white-space:nowrap;min-height:44px;margin-top:-10px;padding:0 4px;background:none;border:none;color:var(--accent2);font:600 13px var(--sans);cursor:pointer">↻ Refresh</button></div>';
+  if(!all.length) h += '<div style="padding:14px 16px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);font:400 13.5px/1.5 var(--sans);color:var(--text2)">✓ No issues have been logged yet.</div>';
+  PT.grp = PT.grp || {};
+  PT_GROUPS.forEach(function(g){
+    var list = by[g[0]] || []; if(!list.length) return;
+    if(g[0] === 'closed') list = list.slice().sort(function(a, b){ return (b.closed || 0) - (a.closed || 0); });      // most recently closed first
+    var open = !!PT.grp[g[0]], urgent = list.filter(function(t){ return t.urgent; }).length;
+    var st = (typeof TKT_STATUS !== 'undefined' && TKT_STATUS[g[0]]) || { bg:'var(--surface2)', color:'var(--text2)', border:'var(--border2)' };
+    h += '<div class="pt-grp pt-grp-' + g[0] + '" style="margin-top:8px">'
+      + '<button type="button" onclick="ptGrpToggle(\'' + g[0] + '\')" aria-expanded="' + open + '" style="display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 12px;border:1px solid ' + st.border + ';border-radius:12px;background:' + st.bg + ';cursor:pointer;text-align:left;font:700 14px var(--sans);color:var(--text);-webkit-tap-highlight-color:transparent">'
+      +   '<span aria-hidden="true">' + g[2] + '</span><span style="flex:1;min-width:0">' + ptEsc(g[1])
+      +   (urgent ? ' <span style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:#c0392b;color:#fff;font:700 10.5px/1.6 var(--sans);letter-spacing:.3px;vertical-align:1px">' + urgent + ' URGENT</span>' : '') + '</span>'
+      +   '<span style="font:700 12px var(--sans);color:' + st.color + '">' + (open ? 'Roll up' : list.length) + '</span>'
+      +   '<span aria-hidden="true" style="display:inline-block;font-size:15px;color:var(--muted);transition:transform .2s;transform:rotate(' + (open ? '180' : '0') + 'deg)">▾</span></button>'
+      + (open ? '<div style="padding-top:10px">' + list.map(ptItemHtml).join('') + '</div>' : '')
+      + '</div>';
+  });
+  host.innerHTML = h + '</div>';
+}
+function ptGrpToggle(k){ PT.grp = PT.grp || {}; PT.grp[k] = !PT.grp[k]; ptRender(); }
 function ptToggle(id){ PT.open[id] = !PT.open[id]; ptRender(); }
 function ptListToggle(){ PT.listOpen = PT.listOpen !== true; ptRender(); }
 async function ptRefresh(){ PT.list = null; PT.error = ''; PT.deepMiss = ''; ptRender(); await ptLoad(); ptRender(); }
@@ -14712,6 +14766,7 @@ async function taLogin(){
   taRender(); taLoad(); try { taEl('ta-box').scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
   try { if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
   try { if(typeof ptDRender === 'function') ptDRender(); } catch(e){}      // Documents gains "Meetings" for a signed-in person
+  try { if(typeof ptLoad === 'function') ptLoad().then(ptRender); } catch(e){}      // the issues list now shows every issue, grouped by status
 }
 function taSignOut(){
   try { if(typeof clearLocalSession === 'function') clearLocalSession(); } catch(e){}
@@ -14722,6 +14777,7 @@ function taSignOut(){
   taRender();
   try { if(typeof PT !== 'undefined' && PT.flow) PT.flow.people = null; if(typeof ptFlowRender === 'function' && taEl('pf-flow')) ptFlowRender(); } catch(e){}
   try { if(typeof PT !== 'undefined' && PT.mt){ PT.mt.open = false; PT.mt.list = null; } if(typeof ptDRender === 'function') ptDRender(); } catch(e){}
+  try { if(typeof PT !== 'undefined'){ PT.all = null; PT.grp = {}; if(typeof ptRender === 'function') ptRender(); } } catch(e){}      // back to the residents' list
 }
 // The newest copy of the ticket, so two trustees approving close together do not overwrite each other.
 async function taFresh(id){

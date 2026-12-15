@@ -3,6 +3,7 @@
 // resident may do there without logging in.
 //
 //   GET  /api/public-tickets?prefix=          → the public tickets, sanitised
+//   GET  /api/public-tickets?prefix=&all=1    → signed-in staff only: every issue, any status, each with onList
 //   POST /api/public-tickets {action, id, …}  → add an update / report it fixed
 //   GET  /api/public-tickets?prefix=&photo=<ticket>&p=<photo>&size=thumb|full
 //                                             → one photo a trustee has approved
@@ -144,7 +145,14 @@ function staff(cfg, token) {
   return { ok: true, name: clean(s.name || s.username, 60) };
 }
 
-async function list(cfg, prefix, staffView) {
+// Every issue in the scheme, whatever its status and whether or not residents see it — for signed-in
+// trustees / admin / managing agent, who see them on the report page grouped by status (Franco, Dec 2026).
+// Same tickets as the main app's maintenance list: not action items, sub-tickets, deleted/archived ones or meter readings.
+function onStaffList(d) {
+  if (!d || (d.type && d.type !== "maintenance") || d.parentId) return false;
+  return !(d.deleted || d.archived || HIDDEN_CATEGORIES.includes(d.category));
+}
+async function list(cfg, prefix, staffView, all) {
   const [tickets, pubs] = await Promise.all([
     supa(cfg, "/rest/v1/tickets?select=id,data"),
     supa(cfg, "/rest/v1/settings?key=like." + encodeURIComponent("tpub:*") + "&select=key,value"),
@@ -152,7 +160,7 @@ async function list(cfg, prefix, staffView) {
   const pubBy = {};
   (pubs || []).forEach((r) => { let v = r.value; if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) { v = null; } } if (v) pubBy[String(r.key).slice(5)] = v; });
   const now = Date.now();
-  const rows = (tickets || []).filter((r) => r && r.data && inScheme(String(r.id), prefix) && onList(r.data, now));
+  const rows = (tickets || []).filter((r) => r && r.data && inScheme(String(r.id), prefix) && (all ? onStaffList(r.data) : onList(r.data, now)));
   // Quote documents are only looked up for tickets whose trustees chose to show them, and only the few fields shown.
   const invBy = {}, want = [];
   rows.forEach((r) => { if (showsItems(r.data)) (Array.isArray(r.data.linkedDocIds) ? r.data.linkedDocIds : []).map(String).forEach((x) => { if (/^[\w.-]{3,80}$/.test(x) && want.length < 60) want.push(x); }); });
@@ -162,7 +170,11 @@ async function list(cfg, prefix, staffView) {
       (inv || []).forEach((v) => { if (v && v.id) invBy[String(v.id).slice(prefix.length)] = v; });
     } catch (e) { /* the list still shows; the quotes are simply left out */ }
   }
-  const out = rows.map((r) => shape(String(r.id), prefix, r.data, pubBy[r.id], staffView, invBy));
+  const out = rows.map((r) => {
+    const t = shape(String(r.id), prefix, r.data, pubBy[r.id], staffView, invBy);
+    if (all) { t.onList = onList(r.data, now); if (!t.onList) t.photos = []; }      // photos are only served for issues on the residents' list
+    return t;
+  });
   const fin = (t) => (t.status === "closed" || t.status === "done" ? 1 : 0);
   out.sort((a, b) => fin(a) - fin(b) || (b.urgent - a.urgent) || b.logged - a.logged);
   return jsonResponse(200, { ok: true, keepClosedDays: KEEP_CLOSED_DAYS, tickets: out });
@@ -221,7 +233,9 @@ export default async function handler(req) {
       } catch (e) { return errorResponse(502, "Could not load the updates: " + e.message); }
     }
     if (q.has("photo")) { try { return await servePhoto(cfg, prefix, q.get("photo") || "", q.get("p") || "", q.get("size") === "thumb" ? "thumb" : "full"); } catch (e) { return noPhoto(); } }
-    try { return await list(cfg, prefix, isStaffView(cfg, req.headers.get("x-pm-session") || "")); } catch (e) { return errorResponse(502, "Could not load the issues: " + e.message); }
+    const staffView = isStaffView(cfg, req.headers.get("x-pm-session") || "");
+    if (q.get("all") === "1" && !staffView) return errorResponse(401, "Please sign out and sign in again, then retry.");
+    try { return await list(cfg, prefix, staffView, q.get("all") === "1"); } catch (e) { return errorResponse(502, "Could not load the issues: " + e.message); }
   }
   if (req.method !== "POST") return errorResponse(405, "GET or POST only");
   let body; try { body = await req.json(); } catch (e) { return errorResponse(400, "Invalid JSON"); }
