@@ -14612,21 +14612,21 @@ function taRender(){
   // not signed in: only the quiet line (and the sign-in box when it is opened)
   if(!s){
     box.style.display = 'none'; box.innerHTML = '';
-    if(!trk && typeof muSess === 'function' && muSess()){ sign.innerHTML = ''; return; }      // an owner is signed in: "My unit" carries the sign-out
-    sign.innerHTML = '<button type="button" id="ta-signin-btn" aria-expanded="' + TA.login + '" onclick="taLoginToggle()">Owner, trustee or managing agent? Sign in</button>'
-      + (TA.login ? '<form class="ta-login" id="ta-login" onsubmit="event.preventDefault();taLogin()"><div style="font:400 13px/1.5 var(--sans);color:var(--text2)">Owners: see your unit’s meter readings, levy account and issues. Trustees: approve quotes and proposals. Managing agent: see what has been approved. You don’t need to sign in to report an issue or send a reading.</div>'
+    if(!trk && typeof MU_DORMANT !== 'undefined' && !MU_DORMANT && typeof muSess === 'function' && muSess()){ sign.innerHTML = ''; return; }      // an owner is signed in: "My unit" carries the sign-out
+    sign.innerHTML = '<button type="button" id="ta-signin-btn" aria-expanded="' + TA.login + '" onclick="taLoginToggle()">' + (typeof MU_DORMANT !== 'undefined' && MU_DORMANT ? 'Trustee or managing agent? Sign in' : 'Owner, trustee or managing agent? Sign in') + '</button>'
+      + (TA.login ? '<form class="ta-login" id="ta-login" onsubmit="event.preventDefault();taLogin()"><div style="font:400 13px/1.5 var(--sans);color:var(--text2)">' + (typeof MU_DORMANT !== 'undefined' && MU_DORMANT ? '' : 'Owners: see your unit’s meter readings, levy account and issues. ') + 'Trustees: approve quotes and proposals. Managing agent: see what has been approved. You don’t need to sign in to report an issue or send a reading.</div>'
         + '<label for="ta-user">Username</label><input id="ta-user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">'
         + '<label for="ta-pass">Password</label><input id="ta-pass" type="password" autocomplete="current-password">'
         + '<div class="err" id="ta-login-err" role="alert">' + taEsc(TA.loginErr) + '</div><button type="submit" class="ta-btn pri" style="width:100%"' + (TA.loginBusy ? ' disabled' : '') + '>' + (TA.loginBusy ? 'Signing in…' : 'Sign in') + '</button></form>' : '');
     return;
   }
-  sign.innerHTML = '';
+  sign.innerHTML = trk ? '' : '<button type="button" id="ta-signin-btn" onclick="taSignOut()">Signed in as ' + taEsc(s.name) + ' · ' + TA_ROLES[s.role] + ' — Sign out</button>';      // same place, same look as the sign-in line
   var n = TA.list ? TA.list.length : 0, mine = taMineCount(), isTrustee = s.role === 'trustee';
   var sub = TA.list == null ? 'Quotes and proposals for the trustees' : !n ? (TA.done.length ? 'Nothing is waiting · ' + TA.done.length + ' approved' : 'Nothing is waiting') : (isTrustee && mine ? mine + ' waiting for your approval' : n + ' awaiting approval');
   var h = ptRowHtml({ id:'ta-row', kind:'ta', icon:'🗳', title:'Awaiting approval', sub:sub, open:TA.open, controls:'ta-body', onclick:'taToggle()' });
   if(TA.open){
     h += '<div id="ta-body" style="margin-top:10px"><div class="ta-bar">' + (trk ? '<span>The same list trustees get on the report page. Approve here, or open the ticket for everything else.</span><span><button type="button" class="ta-link" onclick="taLoad()">↻ Refresh</button></span>'
-      : '<span>Signed in as <b>' + taEsc(s.name) + '</b>' + ' · ' + TA_ROLES[s.role] + '</span><span><button type="button" class="ta-link" onclick="taLoad()">↻ Refresh</button> <button type="button" class="ta-link" onclick="taSignOut()">Sign out</button></span>') + '</div>';
+      : '<span>Signed in as <b>' + taEsc(s.name) + '</b>' + ' · ' + TA_ROLES[s.role] + '</span><span><button type="button" class="ta-link" onclick="taLoad()">↻ Refresh</button></span>') + '</div>';
     if(TA.msg) h += '<div id="ta-msg" role="status" aria-live="polite" class="ta-msg ' + (TA.msg.kind === 'err' ? 'err' : 'ok') + '">' + taEsc(TA.msg.text) + '</div>';
     if(!isTrustee) h += '<div class="ta-empty" style="text-align:left;padding:10px 12px;border:1px solid var(--border2);border-radius:12px;background:var(--surface2);margin-bottom:12px">' + (s.role === 'management' ? 'You are signed in for the managing agent. You can see what is waiting for the trustees and what they have approved; only a trustee approves.' : (trk ? 'Only a trustee approves here, in their own name. To record an approval on a trustee’s behalf, open the ticket.' : 'You are signed in as an admin. On this page only a trustee approves, in their own name. To record an approval on a trustee’s behalf, use the ticket in the main app.')) + '</div>';
     if(TA.loading && !TA.list) h += '<div class="ta-empty">Loading…</div>';
@@ -14770,7 +14770,7 @@ async function taLogin(){
     if(!mine){ try { if(typeof setSessionToken === 'function') setSessionToken(null); } catch(e){} return fail('That login is not for ' + ((typeof ptScheme === 'function') ? ptScheme() : 'this complex') + '.'); }
   }
   if(!TA_ROLES[user.role]){
-    if(['owner', 'tenant', 'resident'].indexOf(user.role) < 0) return fail('That login has nothing more to see here.');
+    if(['owner', 'tenant', 'resident'].indexOf(user.role) < 0 || (typeof MU_DORMANT !== 'undefined' && MU_DORMANT)) return fail('That login has nothing more to see here.');
     // An owner or tenant: sign in on this device and open "My unit".
     try { if(typeof setLocalSession === 'function') setLocalSession(user); } catch(e){}
     try { _currentUserObj = user; _currentRole = user.role; _isAdmin = false; } catch(e){}
@@ -15889,8 +15889,10 @@ function muReport(){ try { var b = document.querySelector('.pt-row-report'); if(
 function muToggle(){ MU.open = !MU.open; muRender(); if(MU.open && !MU.units) muLoad(); }
 function muPick(id){ MU.sel = id; MU.view = ''; muRender(); }
 function muView(v){ MU.view = MU.view === v ? '' : v; muRender(); }
+var MU_DORMANT = true;      // "My unit" is switched off for now (Dec 2026): the usage figures are not accurate yet. Set to false to bring it back.
 function muRender(){
   if(!muMount()) return; muOrder(); var box = fnEl('mu-box'), s = muSess();
+  if(MU_DORMANT){ box.style.display = 'none'; box.innerHTML = ''; return; }
   if(!s){ box.style.display = 'none'; box.innerHTML = ''; MU.user = null; MU.units = null; MU.reads = {}; MU.tickets = null; MU.sel = ''; MU.view = ''; return; }      // signed out: nothing is kept
   var owner = !!{ owner:1, tenant:1, resident:1 }[s.role];      // anyone else (trustees, the agent) only sees the row when the login has a unit
   if(!owner && MU.units && !MU.units.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
