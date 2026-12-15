@@ -13596,11 +13596,12 @@ async function ptKEdit(){
 var PT_L = { key:'local_feeds', every:5 * 60000, C:'#1f6f8b',
   def:{ on:true, area:'Table View', suburbs:['TABLE VIEW','FLAMINGO VLEI','BLOUBERG RISE','PARKLANDS','SUNNINGDALE','BAYSIDE'], lat:-33.824, lon:18.494, warnArea:'Cape Town', news:['https://www.capetownetc.com/feed/'], newsWords:'', show:{ outages:true, warnings:true, weather:true, water:true, localNews:true, dunoonNews:true, news:true, joburgNews:true, tshwaneNews:true, gqeberhaNews:true, afriforumNews:true, sea:true, beaches:true, traffic:true, myciti:true, refuse:true, fuel:true } } };
 PT.l = { data:null, newsOpen:{}, timer:0, busy:false };
-async function ptLLoad(){
+async function ptLLoad(fresh){
   if(!/^https?:$/.test(location.protocol) || PT.l.busy) return PT.l.data;
-  PT.l.busy = true;
-  try { var r = await fetch('/api/local-feeds?prefix=' + encodeURIComponent(ptPrefix()), { cache:'no-store' }); if(r.ok){ var j = await r.json(); if(j && typeof j === 'object') PT.l.data = j; } }
+  PT.l.busy = true; var ok = false;
+  try { var r = await fetch('/api/local-feeds?prefix=' + encodeURIComponent(ptPrefix()) + (fresh ? '&fresh=1&t=' + Date.now() : ''), { cache:'no-store' }); if(r.ok){ var j = await r.json(); if(j && typeof j === 'object'){ PT.l.data = j; ok = true; } } }
   catch(e){} finally { PT.l.busy = false; }
+  if(fresh) PT.l.ok = ok;
   if(!PT.l.timer) PT.l.timer = setInterval(function(){ if(document.visibilityState === 'visible' && document.getElementById('pt-live')) ptLLoad().then(ptLRender); }, PT_L.every);
   return PT.l.data;
 }
@@ -13613,7 +13614,40 @@ function ptLWhen(iso, withDay){
     return new Date(t).toLocaleString('en-ZA', o).replace(',', '');
   } catch(e){ return ''; }
 }
-function ptLAgo(iso){ var t = Date.parse(iso || ''); if(!t) return ''; var m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : ptLWhen(iso, true); }
+// How old a story is. Past a day it says how many days and the date ("3 days ago · Fri 12 Dec"), so an
+// old story can't pass for today's (a bare "Fri 09:12" could be weeks old).
+function ptLAgo(iso){
+  var t = Date.parse(iso || ''); if(!t) return ''; var m = Math.round((Date.now() - t) / 60000);
+  if(m < 1) return 'just now'; if(m < 60) return m + ' min ago'; if(m < 1440) return Math.round(m / 60) + ' h ago';
+  var d = Math.floor(m / 1440), date = '';
+  try { date = new Date(t).toLocaleDateString('en-ZA', { timeZone:'Africa/Johannesburg', weekday:'short', day:'numeric', month:'short' }).replace(',', ''); } catch(e){}
+  return (d === 1 ? 'yesterday' : d + ' days ago') + (date ? ' · ' + date : '');
+}
+// The Refresh button: asks the server to fetch the news again now (it does so at most once a minute
+// per list), then says how many new stories came in.
+var PT_LNEWS = ['localNews','dunoonNews','news','joburgNews','tshwaneNews','gqeberhaNews','afriforumNews'];
+function ptLLinks0(d){ var o = {}; PT_LNEWS.forEach(function(k){ ((d && d[k]) || []).forEach(function(n){ if(n && n.link) o[n.link] = 1; }); }); return o; }
+async function ptLRefresh(){
+  if(PT.l.busy || PT.l.refreshing) return;
+  var before = ptLLinks0(PT.l.data);
+  PT.l.refreshing = true; PT.l.msg = ''; ptLRender();
+  await ptLLoad(true);
+  PT.l.refreshing = false;
+  if(!PT.l.ok) PT.l.msg = 'Couldn’t check just now. Try again in a minute.';
+  else { var n = Object.keys(ptLLinks0(PT.l.data)).filter(function(l){ return !before[l]; }).length; PT.l.msg = n ? n + ' new ' + (n === 1 ? 'story' : 'stories') : 'Up to date, no new stories'; }
+  ptLRender();
+  clearTimeout(PT.l.msgT); PT.l.msgT = setTimeout(function(){ PT.l.msg = ''; ptLRender(); }, 6000);
+}
+// when the news was last fetched (the newest of the lists), shown beside the Refresh button
+function ptLNewsAt(d){ var t = 0; PT_LNEWS.forEach(function(k){ var x = Date.parse((d && d[k + 'At']) || ''); if(x > t) t = x; }); return t ? new Date(t).toISOString() : ''; }
+function ptLRefreshBtn(){
+  var C = PT_L.C, busy = !!PT.l.refreshing, at = ptLNewsAt(PT.l.data);
+  return '<div class="pt-l-refresh" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:8px">'
+    + '<button type="button" onclick="ptLRefresh()"' + (busy ? ' disabled aria-busy="true"' : '') + ' style="display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid rgba(31,111,139,.45);border-radius:99px;background:var(--surface,#fff);color:' + C + ';font:600 13px var(--sans);cursor:' + (busy ? 'wait' : 'pointer') + '">'
+    + '<span aria-hidden="true" style="display:inline-block;font-size:15px' + (busy ? ';animation:ptLSpin 1s linear infinite' : '') + '">↻</span>' + (busy ? 'Checking…' : 'Refresh news') + '</button>'
+    + '<span role="status" style="font:400 12px var(--sans);color:' + (PT.l.msg && !PT.l.ok ? 'var(--red,#d9534f)' : 'var(--muted)') + '">' + ptEsc(PT.l.msg || (at ? 'News checked ' + ptLAgo(at) : '')) + '</span>'
+    + '</div>';
+}
 function ptLSky(code, day){
   code = Number(code);
   if(code === 0) return [day === false ? '🌙' : '☀️', 'Clear'];
@@ -13701,7 +13735,7 @@ function ptLNewsSection(parts, urgent, total){
     + (urgent ? ' <span style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:#c0392b;color:#fff;font:700 10.5px/1.6 var(--sans);letter-spacing:.3px;vertical-align:1px">' + urgent + ' URGENT</span>' : '') + '</span>'
     + '<span style="font:600 12px var(--sans);opacity:.9">' + (open ? 'Roll up' : parts.length + ' categories · ' + total + ' stories') + '</span>'
     + '<span aria-hidden="true" style="display:inline-block;font-size:15px;transition:transform .2s;transform:rotate(' + (open ? '180' : '0') + 'deg)">▾</span></button>'
-    + (open ? '<div style="padding:2px 0 0 10px;margin-left:6px;border-left:3px solid rgba(31,111,139,.25)">' + parts.join('') + '</div>' : '')
+    + (open ? '<div style="padding:2px 0 0 10px;margin-left:6px;border-left:3px solid rgba(31,111,139,.25)">' + ptLRefreshBtn() + parts.join('') + '</div>' : '')
     + '</div>';
 }
 function ptLNewsAll(){ PT.l.newsAll = !PT.l.newsAll; ptLRender(); }
@@ -13921,8 +13955,8 @@ function ptLRender(){
   var src = [d.outages || d.water || d.beaches || d.traffic ? 'City of Cape Town' : '', d.warnings ? 'SA Weather Service' : '', d.weather || d.sea ? 'Open-Meteo' : '', d.myciti ? 'MyCiTi' : ''].filter(Boolean);
   host.style.display = '';
   host.innerHTML = '<div role="region" aria-label="Around ' + ptEsc(d.area || 'us') + '" style="padding:12px 14px 12px 16px;border-radius:14px;border:1.5px solid rgba(31,111,139,.35);border-left:5px solid ' + C + ';background:rgba(31,111,139,.05);font-family:var(--sans);color:var(--text2)">'
-    + '<div style="display:flex;align-items:baseline;gap:8px;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '"><span style="flex:1"><span aria-hidden="true">📡 </span>Around ' + ptEsc(d.area || 'us') + '</span><span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">Live · ' + ptEsc(ptLWhen(d.at)) + '</span></div>'
-    + h
+    + '<div style="display:flex;align-items:baseline;gap:8px;font:700 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:' + C + '"><span style="flex:1"><span aria-hidden="true">📡 </span>Around ' + ptEsc(d.area || 'us') + '</span><button type="button" onclick="ptLRefresh()" aria-label="Refresh Around us"' + (PT.l.refreshing ? ' disabled' : '') + ' style="align-self:center;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 10px;margin:-6px -4px -6px 0;border:0;border-radius:99px;background:transparent;font:400 12px var(--sans);letter-spacing:0;text-transform:none;color:var(--muted);cursor:pointer">' + (PT.l.refreshing ? 'Checking…' : 'Live · ' + ptEsc(ptLWhen(d.at))) + ' <span aria-hidden="true" style="font-size:15px;color:' + C + (PT.l.refreshing ? ';display:inline-block;animation:ptLSpin 1s linear infinite' : '') + '">↻</span></button></div>'
+    + '<style>@keyframes ptLSpin{to{transform:rotate(360deg)}}</style>' + h
     + (src.length ? '<div style="margin-top:8px;font:400 11px/1.4 var(--sans);color:var(--muted)">From ' + ptEsc(src.join(', ')) + '. Updated every 5 minutes.' + (ai ? ' News summaries are written by AI from the headlines and may leave out detail.' : '') + ((d.errors || []).length ? ' Some updates could not be reached just now and show the last copy.' : '') + '</div>' : '')
     + '</div>';
 }
