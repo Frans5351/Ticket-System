@@ -30547,8 +30547,18 @@ function pubAddFiles(fileList){
 }
 
 // Rate-limit submissions per browser (10 per hour) so spam is throttled
-// without the friction of CAPTCHA.
+// without the friction of CAPTCHA. Signed-in admins, trustees and managers
+// are never limited: a trustee may capture all 17 meter readings in one go.
+function publicStaffNoLimit(){
+  try {
+    var r = (typeof _currentRole !== 'undefined') ? _currentRole : '';
+    if(r === 'admin' || r === 'trustee' || r === 'management') return true;
+    var s = typeof getLocalSession === 'function' ? getLocalSession() : null;
+    return !!(s && (s.role === 'admin' || s.role === 'trustee' || s.role === 'management'));
+  } catch(e){ return false; }
+}
 function publicRateLimitOk(){
+  if(publicStaffNoLimit()) return true;
   try {
     var key = 'pm_pub_submits';
     var raw = localStorage.getItem(key);
