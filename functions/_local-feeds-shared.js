@@ -16,13 +16,13 @@
 //            don'ts for each level are the trustees' own text in settings (default: Level 1, Dec 2026).
 //   localNews  Stories about our own area: Google News and Bing News searches for Table View,
 //            Blouberg and the suburbs around (no key), plus any story in the feeds above,
-//            kept only when it names one of the local words. Goes back 3 weeks, since
-//            local stories are fewer. Stories about Dunoon are left out here: they have their own list.
+//            kept only when it names one of the local words. Goes back 7 days (LOCAL_DAYS;
+//            it was 3 weeks, which let old stories through). Stories about Dunoon are left out here: they have their own list.
 //   dunoonNews  Stories about Dunoon, the settlement next to Table View, in a list of their own:
 //            a Google News search for Dunoon together with a Cape Town word (there is a town called
 //            Dunoon in Scotland, which a plain search is full of) and a Bing News search for
 //            Dunoon Cape Town, plus any story in the feeds above whose headline names Dunoon.
-//            Scottish stories are dropped by word. Goes back 30 days, since there are few.
+//            Scottish stories are dropped by word. Goes back 14 days (DUNOON_DAYS), since there are few.
 //   joburgNews  One Johannesburg list: politics and council news (Google News searches for the City
 //            of Johannesburg, its council and mayor, and the parties in it) plus the city's current
 //            problems: power and water outages, roads, refuse (searches for outages in Joburg and for
@@ -75,29 +75,29 @@ export const DEFAULTS = {
     ],
   },
   localFeeds: [
-    "https://news.google.com/rss/search?q=%22Table%20View%22%20OR%20Tableview%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
-    "https://news.google.com/rss/search?q=Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20%22Big%20Bay%22%20OR%20Melkbosstrand%20OR%20Milnerton%20%22Cape%20Town%22%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=%22Table%20View%22%20OR%20Tableview%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20%22Big%20Bay%22%20OR%20Melkbosstrand%20OR%20Milnerton%20%22Cape%20Town%22%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://www.bing.com/news/search?q=%22Table+View%22+Cape+Town&format=rss",
     "https://www.bing.com/news/search?q=Blouberg+Cape+Town&format=rss",
     // NovaNews: TygerBurger and Table Talk stories (its Table View tag, and everything else filtered by our words)
     "https://novanews.co.za/tag/table-view/feed/",
     "https://novanews.co.za/feed/",
     // SAPS statements about our area
-    "https://news.google.com/rss/search?q=site%3Asaps.gov.za%20(%22Table%20View%22%20OR%20Dunoon%20OR%20%22Du%20Noon%22%20OR%20Milnerton%20OR%20Blouberg%20OR%20Parklands%20OR%20Melkbosstrand)%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=site%3Asaps.gov.za%20(%22Table%20View%22%20OR%20Dunoon%20OR%20%22Du%20Noon%22%20OR%20Milnerton%20OR%20Blouberg%20OR%20Parklands%20OR%20Melkbosstrand)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     // City of Cape Town media releases naming our area
-    "https://news.google.com/rss/search?q=site%3Acapetown.gov.za%2Fmedia-and-news%20(%22Table%20View%22%20OR%20Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20Milnerton%20OR%20Dunoon%20OR%20Sunningdale%20OR%20Melkbosstrand)%20when%3A21d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=site%3Acapetown.gov.za%2Fmedia-and-news%20(%22Table%20View%22%20OR%20Blouberg%20OR%20Bloubergstrand%20OR%20Parklands%20OR%20Milnerton%20OR%20Dunoon%20OR%20Sunningdale%20OR%20Melkbosstrand)%20when%3A7d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     // Iliso Labantu News, the free Xhosa/English community paper for Dunoon, Joe Slovo Park, Milnerton and Table View
     "https://www.isolabantunews.co.za/feed/",
-    "https://news.google.com/rss/search?q=site%3Aisolabantunews.co.za%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=site%3Aisolabantunews.co.za%20when%3A14d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   localWords: "Table View, Tableview, Blouberg, Bloubergstrand, Bloubergrant, Parklands, Sunningdale, Big Bay, Melkbosstrand, Milnerton, Bayside, Flamingo Vlei, West Beach, Sandown, Marine Drive, Otto du Plessis",
   dunoonFeeds: [
-    "https://news.google.com/rss/search?q=(Dunoon%20OR%20%22Du%20Noon%22)%20(%22Cape%20Town%22%20OR%20%22Table%20View%22%20OR%20Milnerton%20OR%20MyCiTi%20OR%20%22Western%20Cape%22%20OR%20SAPS%20OR%20Blouberg)%20-Argyll%20-Scotland%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=(Dunoon%20OR%20%22Du%20Noon%22)%20(%22Cape%20Town%22%20OR%20%22Table%20View%22%20OR%20Milnerton%20OR%20MyCiTi%20OR%20%22Western%20Cape%22%20OR%20SAPS%20OR%20Blouberg)%20-Argyll%20-Scotland%20when%3A14d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
     "https://www.bing.com/news/search?q=Dunoon+%22Cape+Town%22&format=rss",
     "https://novanews.co.za/tag/dunoon/feed/",
     // Iliso Labantu News (community paper for Dunoon and around): its own feed, and Google's copy in case the site blocks us
     "https://www.isolabantunews.co.za/feed/",
-    "https://news.google.com/rss/search?q=site%3Aisolabantunews.co.za%20(Dunoon%20OR%20%22Du%20Noon%22)%20when%3A30d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
+    "https://news.google.com/rss/search?q=site%3Aisolabantunews.co.za%20(Dunoon%20OR%20%22Du%20Noon%22)%20when%3A14d&hl=en-ZA&gl=ZA&ceid=ZA%3Aen",
   ],
   dunoonWords: "Dunoon, Du Noon",
   // Stories naming one of these are about Dunoon in Scotland, not ours
@@ -279,7 +279,7 @@ export function parseFeed(xml, source = "") {
 }
 export function pickNews(lists, words, now = Date.now()) {
   const ws = String(words || "").split(",").map((w) => w.trim().toLowerCase()).filter(Boolean);
-  const all = [].concat(...lists).filter((n) => !n.at || now - Date.parse(n.at) < 3 * 86400e3)
+  const all = [].concat(...lists).filter((n) => n.at && now - Date.parse(n.at) < 3 * 86400e3)
     .filter((n) => !ws.length || ws.some((w) => (n.title + " " + n.text).toLowerCase().includes(w)));
   return newestFirstUnique(all, 12);
 }
@@ -374,19 +374,22 @@ export function isUrgent(n, now = Date.now(), hours = 36) {
   const re = localWordsRe(URGENT_WORDS);
   return !!(re && re.test(n.title));
 }
+// How far back the two local lists go. Stories without a date are left out of every news list,
+// since they could be years old (Franco saw old stories, 2026-12-15).
+export const LOCAL_DAYS = 7, DUNOON_DAYS = 14;
 // notWords: stories naming one of these are left out (Dunoon stories, which have their own list)
 export function pickLocal(lists, words, now = Date.now(), notWords = "") {
   const re = localWordsRe(words); if (!re) return [];
   const not = localWordsRe(notWords);
   return newestFirstUnique([].concat(...lists)
-    .filter((n) => (!n.at || now - Date.parse(n.at) < 21 * 86400e3) && re.test(n.title + " " + n.text) && !(not && not.test(n.title + " " + n.text)) && !/\btable view (?:for|in|of|mode|option|layout)\b|etherscan|spreadsheet|database/i.test(n.title)), 15);
+    .filter((n) => n.at && now - Date.parse(n.at) < LOCAL_DAYS * 86400e3 && re.test(n.title + " " + n.text) && !(not && not.test(n.title + " " + n.text)) && !/\btable view (?:for|in|of|mode|option|layout)\b|etherscan|spreadsheet|database/i.test(n.title)), 15);
 }
 // Dunoon: everything its own searches find (they already ask for Dunoon with a Cape Town word), and from
 // the other feeds only stories that name Dunoon. Scottish Dunoon stories are dropped either way.
 export function pickDunoon(ownLists, otherLists, words, notWords, now = Date.now()) {
   const re = localWordsRe(words); if (!re) return [];
   const not = localWordsRe(notWords);
-  const recent = (n) => !n.at || now - Date.parse(n.at) < 30 * 86400e3;
+  const recent = (n) => n.at && now - Date.parse(n.at) < DUNOON_DAYS * 86400e3;
   const ours = (n) => !(not && not.test(n.title + " " + n.text + " " + n.source));
   const own = [].concat(...ownLists).filter((n) => recent(n) && ours(n) && (re.test(n.title + " " + n.text) || /news\.google\./i.test(n.link)));
   const other = [].concat(...otherLists).filter((n) => recent(n) && ours(n) && re.test(n.title + " " + n.text));
@@ -401,7 +404,7 @@ const SOL_RE = /\bSolidarity\b/;
 const SOL_CTX = /trade union|Hermann|Buys|AfriForum|Afrikaans|Afrikaner|South Africa|Eskom|Transnet|Sasol|Orania|employment equity|\bBEE\b|Solidarity union/i;
 export function pickAfriforum(lists, now = Date.now()) {
   return newestFirstUnique([].concat(...lists).filter((n) => {
-    if (n.at && now - Date.parse(n.at) > 14 * 86400e3) return false;
+    if (!n.at || now - Date.parse(n.at) > 14 * 86400e3) return false;
     const t = n.title + " " + n.text;
     return AF_RE.test(t) || (SOL_RE.test(t) && !/in solidarity|solidarity with/i.test(n.title) && !/Poland|Polish|Wa[lł][eę]sa|Gda[nń]sk|Nigeria|Cuba|Palestin|Gaza|Venezuela/i.test(t) && SOL_CTX.test(t));
   }), 15);
@@ -410,7 +413,7 @@ export function pickAfriforum(lists, now = Date.now()) {
 // Joburg: stories from the last 7 days whose headline names a council or politics word.
 export function pickJoburg(lists, words, now = Date.now()) {
   const re = localWordsRe(words); if (!re) return [];
-  return newestFirstUnique([].concat(...lists).filter((n) => (!n.at || now - Date.parse(n.at) < 7 * 86400e3) && re.test(n.title)), 15);
+  return newestFirstUnique([].concat(...lists).filter((n) => n.at && now - Date.parse(n.at) < 7 * 86400e3 && re.test(n.title)), 15);
 }
 
 // ── Water: dam levels and the restriction level, read off the City's own pages ───────

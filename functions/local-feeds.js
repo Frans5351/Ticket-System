@@ -147,6 +147,12 @@ const FETCHERS = {
   },
 };
 
+// The page's Refresh button (?fresh=1) re-reads these at once, not waiting for their 5-minute turn —
+// but never more than once a minute each, however often it is pressed. Weather, sea, water and the
+// slow SA Weather Service keep their own pace.
+const FORCE = ["localNews", "dunoonNews", "news", "joburgNews", "tshwaneNews", "gqeberhaNews", "afriforumNews", "outages", "traffic", "myciti", "refuse", "fuel"];
+const FORCE_MIN_MS = 60e3;
+
 // Bring the cached copy for one scheme up to date (only the sources that are due) and return it.
 export async function refresh(prefix, opts = {}) {
   const s = await loadSettings(prefix);
@@ -158,7 +164,9 @@ export async function refresh(prefix, opts = {}) {
   if (!cache || cache.sig !== sig) cache = { sig, src: {} };       // settings changed: start again
 
   const now = Date.now(), early = opts.early || 0;
-  const todo = Object.keys(FETCHERS).filter((k) => s.show[k] && (!cache.src[k] || now - (cache.src[k].at || 0) > SOURCES[k].ttl - early));
+  const due = (k) => !cache.src[k] || now - (cache.src[k].at || 0) > SOURCES[k].ttl - early
+    || (opts.force && FORCE.includes(k) && now - (cache.src[k].at || 0) > FORCE_MIN_MS);   // the Refresh button
+  const todo = Object.keys(FETCHERS).filter((k) => s.show[k] && due(k));
   if (todo.length) {
     budget = opts.timeoutMs || TIMEOUT_MS;
     const res = await Promise.allSettled(todo.map((k) => FETCHERS[k](s)));
@@ -180,7 +188,8 @@ export default async function handler(req) {
   const url = new URL(req.url);
   const prefix = url.searchParams.get("prefix") || "";
   if (!/^([\w-]{1,40}:)?$/.test(prefix)) return json({ error: "bad prefix" }, 400);
-  const { s, cache } = await refresh(prefix);
+  const fresh = url.searchParams.get("fresh") === "1";
+  const { s, cache } = await refresh(prefix, { force: fresh });
   if (!cache) return json({ on: false, area: s.area });
   const out = { on: true, at: new Date().toISOString(), area: s.area, lat: s.lat, lon: s.lon, waterRules: s.show.water ? s.waterRules : null, errors: [] };
   let memo = null;
@@ -195,12 +204,12 @@ export default async function handler(req) {
     if (c) out[k + "At"] = c.ok ? new Date(c.ok).toISOString() : "";
     if (c && c.err) out.errors.push(k + ": " + c.err);
   }
-  return json(out);
+  return json(out, 200, fresh);
 }
 
-function json(body, status = 200) {
+function json(body, status = 200, noCache = false) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": noCache ? "no-store" : "public, max-age=60", "X-Content-Type-Options": "nosniff" },
   });
 }
